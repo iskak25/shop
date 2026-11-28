@@ -46,8 +46,10 @@ export function FloatingNavbar() {
 
   return (
     <nav className="navbar" aria-label="Основная навигация">
-      <Link href="/" className="navbar__logo" aria-label="Очаг — на главную">
-        Очаг<span>.</span>
+      <Link href="/" className="navbar__logo" aria-label="dada_dom.kg — на главную">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.png" alt="" width={40} height={40} />
+        <b>dada<span>_dom</span><i>.kg</i></b>
       </Link>
       <div className="navbar__links">
         <Link className="navbar__link" href="/" aria-current={cur("/")}>Главная</Link>
@@ -129,7 +131,7 @@ export function CartDrawer() {
   const { get: getProduct } = useCatalog();
   const [promo, setPromo] = useState("");
   const close = () => setCartOpen(false);
-  const discount = promo.trim().toUpperCase() === "OCHAG10" ? Math.round(total * 0.1) : 0;
+  const discount = promo.trim().toUpperCase() === "DADA10" ? Math.round(total * 0.1) : 0;
 
   return (
     <GlassDrawer

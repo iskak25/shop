@@ -6,6 +6,7 @@ import { api, dt, useLoad } from "@/lib/api";
 import { fmt } from "@/lib/data";
 import { useMe } from "@/lib/me";
 import { useStore } from "@/lib/store";
+import { ProductPicker } from "@/components/ProductPicker";
 
 interface W { id: number; date: string; reason: string; status: string; items: { name: string; qty: number }[]; loss?: number }
 interface Prod { id: number; name: string; available: number }
@@ -36,7 +37,7 @@ export default function WriteoffsPage() {
       {(error || err) && <p className="alert" role="alert">{error || err}</p>}
       <div className="glass-light card-pad stack">
         <div className="form-grid">
-          <div className="field"><label htmlFor="wp">Товар</label><select id="wp" className="input" value={f.productId} onChange={(e) => setF({ ...f, productId: e.target.value })}><option value="">Выберите…</option>{pr?.products.filter((p) => p.available > 0).map((p) => <option key={p.id} value={p.id}>{p.name} (доступно {p.available})</option>)}</select></div>
+          <div className="field"><label htmlFor="wp">Товар</label><ProductPicker id="wp" options={(pr?.products ?? []).filter((p) => p.available > 0).map((p) => ({ id: p.id, label: p.name, hint: `доступно ${p.available}` }))} value={f.productId} onChange={(v) => setF({ ...f, productId: v })} /></div>
           <div className="field"><label htmlFor="wq">Количество</label><input id="wq" type="number" min={1} className="input" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></div>
           <div className="field"><label htmlFor="wr">Причина</label><input id="wr" className="input" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></div>
         </div>

@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { GlassButton } from "@/components/glass";
 import { api, useLoad } from "@/lib/api";
 import { useStore } from "@/lib/store";
+import { SortTh, useSort } from "@/lib/sort";
 
 interface U { id: number; name: string; email: string; phone: string | null; role: string; isActive: boolean }
 
@@ -11,6 +12,8 @@ export default function UsersPage() {
   const { data, reload, error } = useLoad<{ users: U[] }>("/api/admin/users");
   const { notify } = useStore();
   const [err, setErr] = useState("");
+
+  const { sorted, sort, toggle } = useSort(data?.users ?? [], { name: (u) => u.name, email: (u) => u.email, role: (u) => u.role, active: (u) => u.isActive });
 
   const patch = async (id: number, body: Record<string, unknown>) => {
     try { await api(`/api/admin/users/${id}`, { method: "PATCH", body }); notify("Сохранено"); setErr(""); reload(); }
@@ -42,9 +45,9 @@ export default function UsersPage() {
       </form>
       <div className="glass-light card-pad table-wrap">
         <table className="tbl">
-          <thead><tr><th>Имя</th><th>Email</th><th>Роль</th><th>Статус</th></tr></thead>
+          <thead><tr><SortTh k="name" sort={sort} toggle={toggle}>Имя</SortTh><SortTh k="email" sort={sort} toggle={toggle}>Email</SortTh><SortTh k="role" sort={sort} toggle={toggle}>Роль</SortTh><SortTh k="active" sort={sort} toggle={toggle}>Статус</SortTh></tr></thead>
           <tbody>
-            {data?.users.map((u) => (
+            {sorted.map((u) => (
               <tr key={u.id}>
                 <td><b>{u.name}</b></td><td>{u.email}</td>
                 <td><select className="input" aria-label={`Роль: ${u.name}`} value={u.role} onChange={(e) => patch(u.id, { role: e.target.value })}><option value="owner">Владелец</option><option value="admin">Администратор</option><option value="seller">Продавец</option></select></td>

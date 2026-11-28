@@ -24,7 +24,9 @@ function AuthForm() {
     setBusy(true); setErr("");
     try {
       const body = mode === "login" ? { email: f.email, password: f.password } : f;
-      setAccount((await api<{ customer: Account }>(`/api/account/${mode}`, { body })).customer);
+      const r = await api<{ customer?: Account; staff?: boolean }>(`/api/account/${mode}`, { body });
+      if (r.staff) { window.location.assign("/admin"); return; }
+      setAccount(r.customer!);
     } catch (x) { setErr((x as Error).message); }
     finally { setBusy(false); }
   };

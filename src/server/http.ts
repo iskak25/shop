@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
+import { invalidateCatalog } from "./catalog";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -15,6 +16,8 @@ export function handle<A extends unknown[]>(fn: (...a: A) => Promise<unknown>) {
   return async (...a: A) => {
     try {
       const r = await fn(...a);
+      // любая успешная запись (товар, цена, остаток, заказ) сбрасывает кэш витрины
+      if (a[0] instanceof Request && a[0].method !== "GET") invalidateCatalog();
       return r instanceof Response ? r : NextResponse.json(r ?? { ok: true });
     } catch (e) {
       if (e instanceof HttpError) return NextResponse.json({ error: e.message }, { status: e.status });

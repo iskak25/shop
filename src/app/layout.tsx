@@ -11,10 +11,11 @@ const manrope = Manrope({ subsets: ["latin", "cyrillic"], variable: "--font-manr
 const cormorant = Cormorant_Garamond({ subsets: ["latin", "cyrillic"], weight: ["400", "500", "600"], variable: "--font-cormorant", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Очаг — посуда для тёплого дома",
-  description: "Кастрюли, сковородки, казаны, чайники и сервизы. Рассрочка через MBank, доставка по Бишкеку.",
+  title: { default: "dada_dom.kg — товары для дома", template: "%s — dada_dom.kg" },
+  description: "dada_dom.kg: товары для дома с доставкой по Бишкеку. Рассрочка через MBank.",
+  applicationName: "dada_dom.kg",
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#ede8e0" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#124a78" };
 
 // цены и остатки меняются в админке и сразу попадают на сайт
 export const dynamic = "force-dynamic";

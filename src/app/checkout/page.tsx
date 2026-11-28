@@ -17,7 +17,7 @@ export default function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState("");
   const [delivery, setDelivery] = useState("delivery");
-  const [pay, setPay] = useState("cash");
+  const [pay, setPay] = useState("finik");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<string | null>(null);
   const shipping = delivery === "delivery" && total < 5000 ? 250 : 0;
@@ -47,8 +47,9 @@ export default function CheckoutPage() {
       });
       const data = await res.json();
       if (!res.ok) { setServerError(data.error ?? "Не удалось оформить заказ"); return; }
-      setDone(`№ ${data.number}`);
       clearCart();
+      if (data.paymentUrl) { window.location.href = data.paymentUrl; return; }
+      setDone(`№ ${data.number}`);
     } catch {
       setServerError("Нет связи с сервером. Попробуйте ещё раз");
     } finally {
@@ -101,14 +102,14 @@ export default function CheckoutPage() {
             <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
               <legend className="field-label">Оплата</legend>
               <div className="choice">
-                {[["cash", "Наличными при получении"], ["qr", "Перевод / QR"], ["installment", "Рассрочка MBank / М-Бизнес"]].map(([v, l]) => (
+                {[["finik", "Онлайн"], ["installment", "Рассрочка MBank / М-Бизнес"]].map(([v, l]) => (
                   <label key={v} className="choice__item"><input type="radio" name="pay" value={v} checked={pay === v} onChange={() => setPay(v)} />{l}</label>
                 ))}
               </div>
               {pay === "installment" && <p className="small muted" style={{ marginTop: 8 }}>Товар резервируется на 24 часа, менеджер оформит рассрочку вместе с вами.</p>}
             </fieldset>
             {serverError && <p className="field__err" role="alert">{serverError}</p>}
-            <GlassButton type="submit" block disabled={busy}>{busy ? "Отправляем…" : "Подтвердить заказ"}</GlassButton>
+            <GlassButton type="submit" block disabled={busy}>{busy ? "Отправляем…" : pay === "finik" ? "Перейти к оплате" : "Подтвердить заказ"}</GlassButton>
           </form>
 
           <aside className="glass-light panel" style={{ padding: 24 }} aria-label="Ваш заказ">

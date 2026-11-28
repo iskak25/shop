@@ -43,7 +43,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     <MeCtx.Provider value={me}>
       <div className="admin">
         <nav className="admin__nav glass-dark" aria-label="Админ-панель">
-          <div className="brand">Очаг.</div>
+          <div className="brand">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="" width={32} height={32} />
+            <b>dada<span>_dom</span></b>
+          </div>
           {LINKS.filter((l) => l.roles.includes(me.role)).map(({ href, label, icon: I }) => (
             <Link key={href} href={href} aria-current={cur(href)}><I size={18} strokeWidth={1.75} />{label}</Link>
           ))}

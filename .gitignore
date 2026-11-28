@@ -4,3 +4,6 @@ node_modules
 prisma/dev.db*
 tsconfig.tsbuildinfo
 uploads
+.next-prod
+*.log
+prod.err

@@ -6,6 +6,7 @@ import { api, dt, useLoad } from "@/lib/api";
 import { fmt } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { useMe } from "@/lib/me";
+import { SortTh, useSort } from "@/lib/sort";
 
 interface S {
   id: number; sku: string; name: string; category: string; stock: number; reserved: number; available: number; min: number; status: string;
@@ -25,6 +26,10 @@ export default function StockPage() {
   const [mv, setMv] = useState<{ name: string; rows: { id: number; type: string; qty: number; note: string | null; createdAt: string; unitCost?: number }[] } | null>(null);
 
   const list = (data?.stock ?? []).filter((s) => !low || (s.min > 0 && s.available < s.min));
+  const { sorted, sort, toggle } = useSort(list, {
+    name: (s) => s.name, stock: (s) => s.stock, reserved: (s) => s.reserved, available: (s) => s.available, min: (s) => s.min,
+    cost: (s) => s.cost, price: (s) => s.salePrice, costSum: (s) => s.costSum, retailSum: (s) => s.retailSum,
+  });
   const costTotal = list.reduce((n, s) => n + (s.costSum ?? 0), 0);
   const retailTotal = list.reduce((n, s) => n + (s.retailSum ?? 0), 0);
 
@@ -52,10 +57,10 @@ export default function StockPage() {
       <div className="glass-light card-pad table-wrap">
         <table className="tbl">
           <thead>
-            <tr><th>Товар</th><th className="num">Факт</th><th className="num">Резерв</th><th className="num">Доступно</th><th className="num">Мин.</th>{owner && <th className="num">Себест.</th>}<th className="num">Цена</th>{owner && <th className="num">Сумма (себест.)</th>}<th className="num">Сумма (розница)</th>{canCount && <th>Факт (инвент.)</th>}</tr>
+            <tr><SortTh k="name" sort={sort} toggle={toggle}>Товар</SortTh><SortTh k="stock" sort={sort} toggle={toggle} className="num">Факт</SortTh><SortTh k="reserved" sort={sort} toggle={toggle} className="num">Резерв</SortTh><SortTh k="available" sort={sort} toggle={toggle} className="num">Доступно</SortTh><SortTh k="min" sort={sort} toggle={toggle} className="num">Мин.</SortTh>{owner && <SortTh k="cost" sort={sort} toggle={toggle} className="num">Себест.</SortTh>}<SortTh k="price" sort={sort} toggle={toggle} className="num">Цена</SortTh>{owner && <SortTh k="costSum" sort={sort} toggle={toggle} className="num">Сумма (себест.)</SortTh>}<SortTh k="retailSum" sort={sort} toggle={toggle} className="num">Сумма (розница)</SortTh>{canCount && <th>Факт (инвент.)</th>}</tr>
           </thead>
           <tbody>
-            {list.map((s) => (
+            {sorted.map((s) => (
               <tr key={s.id}>
                 <td><button style={{ textAlign: "left" }} onClick={() => showMv(s)}><b>{s.name}</b></button><div className="small muted">{s.sku} · {s.category}</div></td>
                 <td className="num">{s.stock}</td><td className="num">{s.reserved}</td>

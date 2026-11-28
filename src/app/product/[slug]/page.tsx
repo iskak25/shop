@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const p = (await getPublicProducts()).find((x) => x.slug === slug);
-  return p ? { title: `${p.name} — Очаг`, description: p.description, openGraph: { title: p.name, description: p.description } } : {};
+  return p ? { title: p.name, description: p.description, openGraph: { title: p.name, description: p.description } } : {};
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {

@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { db, type Tx } from "./db";
 import { HttpError, bad, conflict, notFound } from "./http";
 import { audit, getSetting, notify } from "./support";
@@ -10,9 +11,12 @@ export interface OrderInput {
   accountId?: number;
   deliveryType: "delivery" | "pickup";
   address?: string;
-  paymentMethod: "cash" | "qr" | "installment";
+  paymentMethod: "cash" | "qr" | "installment" | "finik";
   items: { productId?: number; slug?: string; qty: number; discount?: number; meta?: string }[];
 }
+
+/** Сколько минут держим резерв под онлайн-оплату, потом expireReservations снимает его. */
+const ONLINE_RESERVE_MIN = 60;
 
 const FLOW: Record<string, string[]> = {
   new: ["confirmed", "awaiting_payment", "paid", "shipping", "delivered", "cancelled"],
@@ -33,6 +37,7 @@ export async function createOrder(input: OrderInput, actor: SessionUser | null) 
   if (input.source !== "site" && !actor) throw new HttpError(401, "Требуется вход");
   if (input.source === "store" && actor?.role === "admin") throw new HttpError(403, "Офлайн-продажу оформляют владелец и продавец");
   if (input.source === "site" && !input.customer) throw bad("Укажите имя и телефон");
+  if (input.paymentMethod === "finik" && input.source !== "site") throw bad("Онлайн-оплата доступна только для заказов с сайта");
   const limitPct = actor?.role === "owner" ? 100 : Number(await getSetting("seller_discount_limit_pct"));
   const hours = Number(await getSetting("installment_reserve_hours"));
 
@@ -76,6 +81,7 @@ export async function createOrder(input: OrderInput, actor: SessionUser | null) 
       discountSum += discount;
     }
     const installment = input.paymentMethod === "installment";
+    const online = input.paymentMethod === "finik";
     if (installment) {
       if ((await getSetting("installment_enabled")) !== "1") throw bad("Рассрочка отключена");
       const min = Number(await getSetting("installment_min_amount"));
@@ -84,20 +90,21 @@ export async function createOrder(input: OrderInput, actor: SessionUser | null) 
     const order = await tx.order.create({
       data: {
         number: `tmp-${Date.now()}-${Math.random()}`,
-        customerId: customer?.id, source: input.source, status: installment ? "awaiting_payment" : "new",
+        customerId: customer?.id, source: input.source, status: installment || online ? "awaiting_payment" : "new",
         paymentMethod: input.paymentMethod, deliveryType: input.deliveryType, address: input.address || null,
         total, discount: discountSum, sellerId: actor?.id,
-        reserveUntil: installment ? new Date(Date.now() + hours * 3600_000) : null,
+        reserveUntil: installment ? new Date(Date.now() + hours * 3600_000) : online ? new Date(Date.now() + ONLINE_RESERVE_MIN * 60_000) : null,
         items: { create: lines.map((l) => ({ productId: l.productId, qty: l.qty, price: l.price, discount: l.discount, meta: l.meta })) },
       },
     });
     const number = String(1000 + order.id);
     await tx.order.update({ where: { id: order.id }, data: { number } });
     await audit(tx, actor?.id ?? null, "order.create", "order", order.id, null, { number, total, source: input.source });
-    return { id: order.id, number, total, lines, installment };
+    return { id: order.id, number, total, lines, installment, online };
   });
 
-  notify(`Новый заказ №${created.number} (${input.source}) на ${created.total} сом${created.installment ? " — РАССРОЧКА, оформить через М-Бизнес" : ""}: ${created.lines.map((l) => `${l.name}×${l.qty}`).join(", ")}`);
+  // онлайн-заказ попадёт в уведомления только после подтверждённой оплаты (markOrderPaid)
+  if (!created.online) notify(`Новый заказ №${created.number} (${input.source}) на ${created.total} сом${created.installment ? " — РАССРОЧКА, оформить через М-Бизнес" : ""}: ${created.lines.map((l) => `${l.name}×${l.qty}`).join(", ")}`);
   return { id: created.id, number: created.number, total: created.total };
 }
 
@@ -155,4 +162,36 @@ export async function expireReservations() {
   const due = await db.order.findMany({ where: { status: { in: ["new", "awaiting_payment"] }, reserveUntil: { lt: new Date() } }, select: { id: true } });
   for (const o of due) await setOrderStatus(o.id, "cancelled", null).catch(() => {});
   return due.length;
+}
+
+/** Оплата подтверждена вебхуком платёжной системы: заказ -> «Оплачен», платёж -> paid. Повторный вызов безопасен. */
+export async function markOrderPaid(externalId: string, amount: number, raw: unknown) {
+  const done = await db.$transaction(async (tx) => {
+    const pay = await tx.payment.findUnique({ where: { externalId }, include: { order: true } });
+    if (!pay) return null;
+    if (pay.status === "paid") return { order: pay.order, first: false };
+    if (amount && amount !== pay.amount) throw conflict(`Сумма оплаты ${amount} не совпадает с заказом ${pay.amount}`);
+    await tx.payment.update({ where: { id: pay.id }, data: { status: "paid", rawPayload: raw as Prisma.InputJsonValue } });
+    // заказ уже отменён по таймеру/вручную: деньги получены, решает человек, поэтому статус не трогаем
+    const open = ["new", "awaiting_payment", "confirmed"].includes(pay.order.status);
+    if (open) {
+      await tx.order.update({ where: { id: pay.orderId }, data: { status: "paid", paymentStatus: "paid", reserveUntil: null } });
+      await audit(tx, null, "order.status", "order", pay.orderId, { status: pay.order.status }, { status: "paid", via: "finik" });
+    }
+    return { order: pay.order, first: true, open };
+  });
+  if (!done?.first) return Boolean(done);
+  notify(done.open
+    ? `Заказ №${done.order.number} оплачен онлайн (Finik) на ${done.order.total} сом`
+    : `ВНИМАНИЕ: Finik получил оплату по заказу №${done.order.number}, но заказ уже в статусе «${STATUS_RU[done.order.status]}». Проверьте вручную`);
+  return true;
+}
+
+/** Платёж не прошёл: фиксируем и снимаем резерв, заказ отменяется. */
+export async function markPaymentFailed(externalId: string, status: string) {
+  const pay = await db.payment.findUnique({ where: { externalId } });
+  if (!pay || pay.status !== "pending") return false;
+  await db.payment.update({ where: { id: pay.id }, data: { status } });
+  await setOrderStatus(pay.orderId, "cancelled", null).catch(() => {});
+  return true;
 }

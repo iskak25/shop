@@ -7,6 +7,7 @@ import { fmt } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { useMe } from "@/lib/me";
 import { PhotoManager } from "./PhotoManager";
+import { SortTh, useSort } from "@/lib/sort";
 
 interface P {
   id: number; sku: string; name: string; category: string; stock: number; reserved: number; salePrice: number | null; oldPrice: number | null;
@@ -71,6 +72,10 @@ export default function ProductsPage() {
   const { data, error, reload } = useLoad<{ products: P[] }>("/api/admin/products");
   const { data: lk } = useLoad<Lookups>("/api/admin/lookups");
   const { notify } = useStore();
+  const { sorted, sort, toggle } = useSort(data?.products ?? [], {
+    name: (p) => p.name, stock: (p) => p.stock, cost: (p) => p.costPrice, price: (p) => p.salePrice, old: (p) => p.oldPrice,
+    margin: (p) => (p.costPrice && p.salePrice ? (p.salePrice - p.costPrice) / p.salePrice : null), status: (p) => STATUS[p.status]?.[0] ?? p.status, published: (p) => p.isPublished,
+  });
   const [err, setErr] = useState("");
   const [markup, setMarkup] = useState("40");
   const [show, setShow] = useState(false);
@@ -138,11 +143,11 @@ export default function ProductsPage() {
         <table className="tbl">
           <thead>
             <tr>
-              <th>Товар</th><th className="num">Факт / резерв</th>{owner && <th className="num">Себест.</th>}<th>Цена</th>
-              {owner && <><th>Старая</th><th className="num">Маржа</th></>}<th>Статус</th>{owner && <><th>Публикация</th><th /></>}
+              <SortTh k="name" sort={sort} toggle={toggle}>Товар</SortTh><SortTh k="stock" sort={sort} toggle={toggle} className="num">Факт / резерв</SortTh>{owner && <SortTh k="cost" sort={sort} toggle={toggle} className="num">Себест.</SortTh>}<SortTh k="price" sort={sort} toggle={toggle}>Цена</SortTh>
+              {owner && <><SortTh k="old" sort={sort} toggle={toggle}>Старая</SortTh><SortTh k="margin" sort={sort} toggle={toggle} className="num">Маржа</SortTh></>}<SortTh k="status" sort={sort} toggle={toggle}>Статус</SortTh>{owner && <><SortTh k="published" sort={sort} toggle={toggle}>Публикация</SortTh><th /></>}
             </tr>
           </thead>
-          <tbody>{data?.products.map((p) => <Row key={`${p.id}-${p.salePrice}-${p.isPublished}`} p={p} owner={owner} onSaved={reload} onError={setErr} />)}</tbody>
+          <tbody>{sorted.map((p) => <Row key={`${p.id}-${p.salePrice}-${p.isPublished}`} p={p} owner={owner} onSaved={reload} onError={setErr} />)}</tbody>
         </table>
       </div>
     </>

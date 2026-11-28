@@ -5,6 +5,7 @@ import { GlassButton } from "@/components/glass";
 import { api, dt, useLoad } from "@/lib/api";
 import { fmt } from "@/lib/data";
 import { useStore } from "@/lib/store";
+import { ProductPicker } from "@/components/ProductPicker";
 import { useMe } from "@/lib/me";
 
 interface O {
@@ -23,7 +24,7 @@ const NEXT: Record<string, [string, string][]> = {
   delivered: [["returned", "Оформить возврат"]],
 };
 const SRC: Record<string, string> = { site: "Сайт", instagram: "Instagram", whatsapp: "WhatsApp", store: "Магазин" };
-const PAY: Record<string, string> = { cash: "Наличные", qr: "Перевод / QR", installment: "Рассрочка" };
+const PAY: Record<string, string> = { cash: "Наличные", qr: "Перевод / QR", finik: "Онлайн (Finik)", installment: "Рассрочка" };
 
 export default function OrdersPage() {
   const me = useMe();
@@ -82,7 +83,7 @@ export default function OrdersPage() {
             <div className="field"><label htmlFor="cp">Телефон</label><input id="cp" className="input" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
             <div className="field"><label htmlFor="dl">Получение</label><select id="dl" className="input" value={f.delivery} onChange={(e) => setF({ ...f, delivery: e.target.value })}><option value="pickup">Самовывоз</option><option value="delivery">Доставка</option></select></div>
             <div className="field"><label htmlFor="ad">Адрес</label><input id="ad" className="input" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></div>
-            <div className="field"><label htmlFor="pr">Товар</label><select id="pr" className="input" value={f.productId} onChange={(e) => setF({ ...f, productId: e.target.value })}><option value="">Выберите…</option>{selectable.map((p) => <option key={p.id} value={p.id}>{p.name} · {fmt(p.salePrice!)} · {p.available} шт.</option>)}</select></div>
+            <div className="field"><label htmlFor="pr">Товар</label><ProductPicker id="pr" options={selectable.map((p) => ({ id: p.id, label: p.name, hint: `${fmt(p.salePrice!)} · ${p.available} шт.` }))} value={f.productId} onChange={(v) => setF({ ...f, productId: v })} /></div>
             <div className="field"><label htmlFor="qt">Количество</label><input id="qt" type="number" min={1} className="input" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} /></div>
           </div>
           <GlassButton onClick={create} disabled={!f.productId || !f.name || !f.phone}>Создать заказ</GlassButton>

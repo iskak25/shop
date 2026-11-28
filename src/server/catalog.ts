@@ -1,8 +1,18 @@
+import { revalidateTag, unstable_cache } from "next/cache";
 import { db } from "./db";
 import type { Kind, Product } from "@/lib/data";
 
+const TAG = "catalog";
+
+/** Сбрасывает кэш витрины после изменения товаров, цен, остатков и заказов. Вне Next (скрипты, seed) молча ничего не делает. */
+export function invalidateCatalog() {
+  try { revalidateTag(TAG); } catch { /* нет контекста Next */ }
+}
+
 /** Публичный каталог: только опубликованные товары с ценой; точный остаток и закупка не передаются. */
-export async function getPublicProducts(): Promise<Product[]> {
+export const getPublicProducts = unstable_cache(loadPublicProducts, ["public-products"], { tags: [TAG], revalidate: 30 });
+
+async function loadPublicProducts(): Promise<Product[]> {
   const rows = await db.product.findMany({
     where: { isPublished: true, salePrice: { not: null }, status: "active", category: { isVisible: true } },
     include: { category: true, images: { orderBy: { sort: "asc" } } },
@@ -30,7 +40,7 @@ export async function getPublicProducts(): Promise<Product[]> {
   });
 }
 
-export async function getPublicCategories() {
+export const getPublicCategories = unstable_cache(async () => {
   const rows = await db.category.findMany({ where: { isVisible: true }, orderBy: { sort: "asc" } });
   return rows.map((c) => c.nameRu);
-}
+}, ["public-categories"], { tags: [TAG], revalidate: 30 });
