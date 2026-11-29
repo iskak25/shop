@@ -9,7 +9,7 @@ const COOKIE = "ochag_customer";
 
 const secret = () => {
   const s = process.env.AUTH_SECRET;
-  if (!s || s.length < 32) throw new Error("AUTH_SECRET должен быть задан (32+ символов)");
+  if (!s || s.length < 32) throw new HttpError(500, "На сервере не задан AUTH_SECRET (нужна строка от 32 символов). Vercel → Settings → Environment Variables, затем Redeploy");
   return new TextEncoder().encode(s);
 };
 
