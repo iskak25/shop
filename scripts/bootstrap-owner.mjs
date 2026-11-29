@@ -1,12 +1,13 @@
 // Создаёт первого владельца при сборке, если в базе нет ни одного сотрудника.
-// Нужны переменные ADMIN_EMAIL и ADMIN_PASSWORD (не короче 8 символов). Без них и при наличии сотрудников ничего не делает.
+// Email владельца: ADMIN_EMAIL, по умолчанию iskak2512@gmail.com. Пароль берётся из ADMIN_PASSWORD (не короче 8 символов).
+// Без пароля и при наличии сотрудников ничего не делает.
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
-const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+const email = (process.env.ADMIN_EMAIL || "iskak2512@gmail.com").trim().toLowerCase();
 const password = process.env.ADMIN_PASSWORD;
-if (!email || !password) {
-  console.log("[bootstrap] ADMIN_EMAIL/ADMIN_PASSWORD не заданы, владелец не создаётся");
+if (!password) {
+  console.log("[bootstrap] ADMIN_PASSWORD не задан, владелец не создаётся");
   process.exit(0);
 }
 if (password.length < 8) {
