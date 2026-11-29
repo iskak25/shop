@@ -11,7 +11,7 @@ npx prisma migrate deploy      # создать таблицы
 npm run db:seed                # демо-данные
 npm run dev                    # http://localhost:3000 , админка /admin
 ```
-Демо-вход (пароль `Ochag#2026`, меняется переменной `SEED_PASSWORD`): `owner@ochag.kg`, `admin@ochag.kg`, `seller@ochag.kg`.
+Сид создаёт сотрудников `owner@ochag.kg`, `admin@ochag.kg`, `seller@ochag.kg`. Пароль задайте переменной `SEED_PASSWORD`, иначе сид сгенерирует случайный и напечатает его один раз.
 
 Переменные `.env`: `DATABASE_URL`, `AUTH_SECRET` (32+ символов, обязательно сменить), `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (без них уведомления пишутся в консоль).
 

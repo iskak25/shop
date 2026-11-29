@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { db } from "../src/server/db";
 import { createReceipt, postReceipt, setPrice } from "../src/server/stock";
@@ -5,7 +6,8 @@ import { createOrder, setOrderStatus } from "../src/server/orders";
 import { seedProducts } from "../src/lib/data";
 import type { SessionUser } from "../src/server/auth";
 
-const PASSWORD = process.env.SEED_PASSWORD ?? "Ochag#2026";
+const GENERATED = !process.env.SEED_PASSWORD;
+const PASSWORD = process.env.SEED_PASSWORD ?? randomBytes(9).toString("base64url");
 
 async function main() {
   if ((await db.user.count()) > 0) {
@@ -68,7 +70,7 @@ async function main() {
     await setOrderStatus(o.id, "delivered", asUser(seller));
   }
 
-  console.log(`Готово. Вход (пароль у всех: ${PASSWORD}): owner@ochag.kg, admin@ochag.kg, seller@ochag.kg`);
+  console.log(`Готово. Сотрудники: owner@ochag.kg, admin@ochag.kg, seller@ochag.kg${GENERATED ? `. Пароль у всех (показан один раз): ${PASSWORD}` : ""}`);
 }
 
 main().finally(() => db.$disconnect());
