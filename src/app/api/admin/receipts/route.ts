@@ -1,22 +1,21 @@
 import { z } from "zod";
-import { db } from "@/server/db";
+import { col, dateOf, S } from "@/server/fs";
 import { handle } from "@/server/http";
 import { requireUser } from "@/server/auth";
 import { createReceipt } from "@/server/stock";
 
+type RItem = { productId: number; qty: number; purchasePrice: number; landedCost: number };
+
 export const GET = handle(async () => {
-  const u = await requireUser("owner", "admin");
-  const rows = await db.receipt.findMany({
-    where: u.role === "owner" ? {} : { createdById: u.id },
-    include: { supplier: true, items: { include: { product: true } } },
-    orderBy: { id: "desc" },
-    take: 100,
-  });
+  const u = await requireUser("owner", "storekeeper");
+  const snap = await col("receipts").orderBy("date", "desc").limit(200).get();
+  const rows = snap.docs.map((d) => d.data()).filter((r) => u.role === "owner" || r.createdBy === u.id).slice(0, 100);
+  const names = new Map((await col("products").select("nameRu").get()).docs.map((d) => [Number(d.id), d.data().nameRu as string]));
   return {
     receipts: rows.map((r) => ({
-      id: r.id, number: r.number, date: r.date, status: r.status, supplier: r.supplier?.name ?? null, invoiceNo: r.invoiceNo, extraCosts: r.extraCosts,
-      total: Math.round(r.items.reduce((n, i) => n + i.qty * i.purchasePrice, 0) + r.extraCosts),
-      items: r.items.map((i) => ({ name: i.product.nameRu, qty: i.qty, purchasePrice: i.purchasePrice, landedCost: i.landedCost })),
+      id: r.id, number: r.number, date: dateOf(r.date), status: r.status, supplier: r.supplierName ?? null, invoiceNo: r.invoiceNo, extraCosts: S(r.extraCosts),
+      total: Math.round(S((r.items as RItem[]).reduce((n, i) => n + i.qty * i.purchasePrice, 0) + r.extraCosts)),
+      items: (r.items as RItem[]).map((i) => ({ name: names.get(i.productId) ?? "—", qty: i.qty, purchasePrice: S(i.purchasePrice), landedCost: S(i.landedCost) })),
     })),
   };
 });
@@ -29,6 +28,6 @@ const schema = z.object({
 });
 
 export const POST = handle(async (req: Request) => {
-  const u = await requireUser("owner", "admin");
+  const u = await requireUser("owner", "storekeeper");
   return createReceipt(u, schema.parse(await req.json()));
 });

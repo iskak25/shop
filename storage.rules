@@ -1,0 +1,15 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // фото товаров: читать может любой, загружать только владелец и менеджер, только картинки до 5 МБ
+    match /products/{file} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.token.role in ['owner', 'manager']
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null && request.auth.token.role in ['owner', 'manager'];
+    }
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}

@@ -1,77 +1,67 @@
-import { SignJWT, jwtVerify } from "jose";
-import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
-import { db } from "./db";
+import { adminAuth } from "./firebase";
+import { docRef, ts } from "./fs";
 import { HttpError } from "./http";
-import { OWNER } from "./owner";
 
-export type Role = "owner" | "admin" | "seller";
-export interface SessionUser { id: number; name: string; email: string; role: Role }
+export type Role = "owner" | "manager" | "storekeeper" | "cashier" | "customer";
+export const STAFF: Role[] = ["owner", "manager", "storekeeper", "cashier"];
+export const ROLE_RU: Record<Role, string> = { owner: "Владелец", manager: "Менеджер", storekeeper: "Кладовщик", cashier: "Продавец", customer: "Покупатель" };
+export interface SessionUser { id: string; name: string; email: string; role: Role }
 
-const COOKIE = "ochag_session";
-const secret = () => {
-  const s = process.env.AUTH_SECRET;
-  if (!s || s.length < 32) throw new HttpError(500, "На сервере не задан AUTH_SECRET (нужна строка от 32 символов). Vercel → Settings → Environment Variables, затем Redeploy");
-  return new TextEncoder().encode(s);
-};
+const COOKIE = "dd_session";
+const MAX_AGE_MS = 5 * 24 * 3600_000;
 
-export const hashPassword = (p: string) => bcrypt.hash(p, 10);
+/** Роль берётся из custom claims токена Firebase; новый пользователь всегда customer. */
+const roleOf = (claims: Record<string, unknown>): Role => (STAFF.includes(claims.role as Role) ? (claims.role as Role) : "customer");
 
-export async function login(email: string, password: string, ip: string) {
-  const key = `${ip}|${email.toLowerCase()}`;
-  await throttle(key);
-  const isOwner = email.trim().toLowerCase() === OWNER.email;
-  let u = isOwner ? null : await db.user.findUnique({ where: { email: email.trim().toLowerCase() } });
-  let ok = !!u && u.isActive && (await bcrypt.compare(password, u.passwordHash));
-  if (isOwner && (await bcrypt.compare(password, OWNER.passwordHash))) {
-    // встроенный владелец: пароль из кода — источник истины, запись в базе создаётся и обновляется при входе
-    u = await db.user.upsert({
-      where: { email: OWNER.email },
-      update: { role: "owner", isActive: true, passwordHash: OWNER.passwordHash },
-      create: { name: OWNER.name, email: OWNER.email, role: "owner", passwordHash: OWNER.passwordHash },
-    });
-    ok = true;
-  }
-  if (!ok || !u) { await fail(key); throw new HttpError(401, "Неверный email или пароль"); }
-  await db.loginAttempt.deleteMany({ where: { key } });
-  const token = await new SignJWT({ role: u.role }).setProtectedHeader({ alg: "HS256" }).setSubject(String(u.id)).setExpirationTime("7d").sign(secret());
-  (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 7 * 86400 });
-  return { id: u.id, name: u.name, email: u.email, role: u.role as Role };
+/** Обменивает ID-токен Firebase (после входа через Google или телефон) на серверную сессию в httpOnly-куке. */
+export async function createSession(idToken: string) {
+  const a = adminAuth();
+  const decoded = await a.verifyIdToken(idToken, true).catch(() => { throw new HttpError(401, "Вход не подтверждён. Попробуйте ещё раз"); });
+  const ref = docRef("users", decoded.uid);
+  const snap = await ref.get();
+  const phone = decoded.phone_number ?? null, email = decoded.email ?? null;
+  if (!snap.exists) await ref.set({ name: decoded.name ?? "", email, phone, role: roleOf(decoded), createdAt: ts() });
+  else await ref.set({ ...(email ? { email } : {}), ...(phone ? { phone } : {}), role: roleOf(decoded) }, { merge: true });
+  const cookie = await a.createSessionCookie(idToken, { expiresIn: MAX_AGE_MS });
+  (await cookies()).set(COOKIE, cookie, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: MAX_AGE_MS / 1000 });
+  return { role: roleOf(decoded) };
 }
 
 export async function logout() {
-  (await cookies()).delete(COOKIE);
+  const c = await cookies();
+  const v = c.get(COOKIE)?.value;
+  c.delete(COOKIE);
+  if (v) {
+    // выход гасит сессию и на сервере: старая кука больше не пройдёт проверку
+    const d = await adminAuth().verifySessionCookie(v).catch(() => null);
+    if (d) await adminAuth().revokeRefreshTokens(d.uid).catch(() => {});
+  }
 }
 
+/** Текущий пользователь (сотрудник или покупатель) или null. Отозванные и заблокированные сессии не проходят. */
 export async function getUser(): Promise<SessionUser | null> {
-  const t = (await cookies()).get(COOKIE)?.value;
-  if (!t) return null;
+  const v = (await cookies()).get(COOKIE)?.value;
+  if (!v) return null;
   try {
-    const { payload } = await jwtVerify(t, secret());
-    const u = await db.user.findUnique({ where: { id: Number(payload.sub) } });
-    if (!u || !u.isActive) return null;
-    return { id: u.id, name: u.name, email: u.email, role: u.role as Role };
+    const d = await adminAuth().verifySessionCookie(v, true);
+    return { id: d.uid, name: (d.name as string) ?? "", email: d.email ?? "", role: roleOf(d) };
   } catch {
     return null;
   }
 }
 
-/** Проверка роли: без аргументов — любой сотрудник. */
+/** Только сотрудники; roles сужает круг (без аргументов — любая роль сотрудника). Покупатель сюда не проходит. */
 export async function requireUser(...roles: Role[]) {
   const u = await getUser();
   if (!u) throw new HttpError(401, "Требуется вход");
-  if (roles.length && !roles.includes(u.role)) throw new HttpError(403, "Недостаточно прав");
+  if (!STAFF.includes(u.role) || (roles.length && !roles.includes(u.role))) throw new HttpError(403, "Недостаточно прав");
   return u;
 }
 
-// ограничение попыток входа: 5 неудач за 15 минут на пару IP+email; счётчик в БД, чтобы работало на нескольких экземплярах (Vercel)
-const WINDOW_MS = 15 * 60_000;
-export async function throttle(key: string) {
-  const a = await db.loginAttempt.findUnique({ where: { key } });
-  if (a && Date.now() - a.firstAt.getTime() < WINDOW_MS && a.count >= 5) throw new HttpError(429, "Слишком много попыток. Попробуйте через 15 минут");
-}
-export async function fail(key: string) {
-  const a = await db.loginAttempt.findUnique({ where: { key } });
-  if (a && Date.now() - a.firstAt.getTime() < WINDOW_MS) await db.loginAttempt.update({ where: { key }, data: { count: { increment: 1 } } });
-  else await db.loginAttempt.upsert({ where: { key }, create: { key, count: 1, firstAt: new Date() }, update: { count: 1, firstAt: new Date() } });
+/** Любой вошедший пользователь (покупатель или сотрудник). */
+export async function requireSignedIn() {
+  const u = await getUser();
+  if (!u) throw new HttpError(401, "Требуется вход");
+  return u;
 }

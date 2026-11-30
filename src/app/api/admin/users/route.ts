@@ -1,28 +1,36 @@
 import { z } from "zod";
-import { db } from "@/server/db";
-import { conflict, handle } from "@/server/http";
-import { hashPassword, requireUser } from "@/server/auth";
-import { audit } from "@/server/support";
+import { adminAuth } from "@/server/firebase";
+import { col } from "@/server/fs";
+import { handle } from "@/server/http";
+import { requireUser, STAFF } from "@/server/auth";
+import { createStaff } from "@/server/staff";
 
+/** Сотрудники: пользователи с ролью сотрудника (покупатели в этот список не попадают). */
 export const GET = handle(async () => {
   await requireUser("owner");
-  const rows = await db.user.findMany({ orderBy: { id: "asc" } });
-  return { users: rows.map((u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, isActive: u.isActive })) };
+  const snap = await col("users").get();
+  const staff = snap.docs.filter((d) => STAFF.includes(d.data().role));
+  const disabled = new Map<string, boolean>();
+  if (staff.length) {
+    const res = await adminAuth().getUsers(staff.map((d) => ({ uid: d.id })));
+    res.users.forEach((u) => disabled.set(u.uid, u.disabled));
+  }
+  return {
+    users: staff.map((d) => {
+      const u = d.data();
+      return { id: d.id, name: u.name || u.email, email: u.email, phone: u.phone ?? null, role: u.role, isActive: !disabled.get(d.id) };
+    }),
+  };
 });
 
 const schema = z.object({
   name: z.string().trim().min(2, "Укажите имя"),
   email: z.string().email("Неверный email"),
   phone: z.string().optional(),
-  password: z.string().min(8, "Пароль не короче 8 символов"),
-  role: z.enum(["owner", "admin", "seller"]),
+  role: z.enum(["owner", "manager", "storekeeper", "cashier"]),
 });
 
 export const POST = handle(async (req: Request) => {
   const me = await requireUser("owner");
-  const b = schema.parse(await req.json());
-  if (await db.user.findUnique({ where: { email: b.email.toLowerCase() } })) throw conflict("Пользователь с таким email уже есть");
-  const u = await db.user.create({ data: { name: b.name, email: b.email.toLowerCase(), phone: b.phone, role: b.role, passwordHash: await hashPassword(b.password) } });
-  await audit(db, me.id, "user.create", "user", u.id, null, { email: u.email, role: u.role });
-  return { id: u.id };
+  return createStaff(me, schema.parse(await req.json()));
 });

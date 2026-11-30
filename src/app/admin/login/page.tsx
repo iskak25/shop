@@ -1,36 +1,32 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { GlassButton, GlassInput } from "@/components/glass";
+import { useState } from "react";
+import { SignIn } from "@/components/SignIn";
 import { api } from "@/lib/api";
+import { signOutClient } from "@/lib/firebase-client";
 
 export default function LoginPage() {
   const router = useRouter();
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
 
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    setBusy(true); setError("");
-    try {
-      await api("/api/auth/login", { body: { email: f.get("email"), password: f.get("password") } });
-      router.replace("/admin");
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
+  const done = async (role: string) => {
+    if (role === "customer") {
+      // аккаунт без роли сотрудника в админку не пускаем и сессию закрываем
+      await api("/api/auth/logout", { method: "POST", body: {} }).catch(() => {});
+      await signOutClient();
+      setError("У этого аккаунта нет доступа к админке. Попросите владельца назначить вам роль и войдите снова.");
+      return;
     }
+    router.replace("/admin");
   };
 
   return (
-    <form className="login glass-light stack" onSubmit={submit}>
+    <div className="login glass-light stack">
       <h1 className="display h2">Вход в админ-панель</h1>
-      <GlassInput id="email" name="email" type="email" label="Email" autoComplete="username" required />
-      <GlassInput id="password" name="password" type="password" label="Пароль" autoComplete="current-password" required />
+      <p className="muted small">Для сотрудников: войдите через Google-аккаунт, который владелец указал при выдаче доступа.</p>
       {error && <p className="alert" role="alert">{error}</p>}
-      <GlassButton type="submit" block disabled={busy}>{busy ? "Входим…" : "Войти"}</GlassButton>
-    </form>
+      <SignIn phone={false} onDone={done} />
+    </div>
   );
 }

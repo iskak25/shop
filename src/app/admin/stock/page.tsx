@@ -17,7 +17,7 @@ const TYPE_RU: Record<string, string> = { receipt: "Приход", sale: "Про
 export default function StockPage() {
   const me = useMe();
   const owner = me.role === "owner";
-  const canCount = me.role !== "seller";
+  const canCount = me.role === "owner" || me.role === "storekeeper";
   const { data, reload, error } = useLoad<{ stock: S[] }>("/api/admin/stock");
   const { notify } = useStore();
   const [low, setLow] = useState(false);

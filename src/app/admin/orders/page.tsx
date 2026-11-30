@@ -37,7 +37,7 @@ export default function OrdersPage() {
   const [f, setF] = useState({ source: "instagram", name: "", phone: "", delivery: "pickup", address: "", pay: "cash", productId: "", qty: "1" });
 
   const move = async (id: number, status: string) => {
-    if (status === "returned" && me.role !== "owner") return setErr("Возврат оформляет владелец");
+    if (status === "returned" && !["owner", "manager"].includes(me.role)) return setErr("Возврат оформляют владелец и менеджер");
     if (status === "returned" && !confirm("Вернуть товар на склад? «Отмена» — товар повреждён и уйдёт в списание")) {
       return act(id, status, false);
     }

@@ -1,45 +1,54 @@
-# dada_dom.kg: витрина + склад
+# dada_dom.kg — интернет-магазин и складской учёт
 
-Next.js 15 (витрина, `/admin`, API на route handlers) · Prisma · PostgreSQL. Готов к деплою на Vercel.
+Next.js 15 (App Router, TypeScript) на Vercel + Firebase: Cloud Firestore, Authentication, Cloud Storage. SQL-базы нет.
 
-## Запуск
-```
-docker compose up -d           # локальный PostgreSQL на порту 5433
-cp .env.example .env           # (Windows: copy .env.example .env)
+## Как устроено
+
+- **Витрина**: каталог читается из Firestore на сервере (кэш 5 минут + мгновенный сброс при любом изменении товаров, цен, остатков).
+- **Деньги и склад**: только через API на Vercel (firebase-admin, `runTransaction`). Клиентам запись в `stock`, `costs`, `movements`, `orderCosts`, `dailyStats` запрещена правилами. Суммы хранятся в тыйынах (целые числа).
+- **Роли** (custom claims в Firebase Auth): `owner`, `manager`, `storekeeper`, `cashier`, `customer`. Новый пользователь, вошедший через Google или SMS, всегда `customer`. Роль выдаёт только владелец в админке (`/admin/users`, API `/api/admin/set-role`).
+- **Фото**: Cloud Storage (`products/…`), читать может любой, загружать владелец и менеджер, до 5 МБ.
+- **Себестоимость**: средневзвешенная, считается при проведении прихода. Менеджер и продавец её не видят.
+
+## Запуск локально (эмуляторы, без интернета и ключей)
+
+Нужны Node 22 и Java 21 (для эмулятора Firestore).
+
+```bash
 npm install
-npx prisma migrate deploy      # создать таблицы
-npm run db:seed                # демо-данные
-npm run dev                    # http://localhost:3000 , админка /admin
+cp .env.example .env.local     # раскомментируйте блок «Локальная разработка на эмуляторах»
+npm run emulators              # Auth :9099, Firestore :8080, Storage :9199, UI :4000
+npm run set-owner              # владелец iskak2512@gmail.com (в другом терминале)
+npm run dev
 ```
-Сид создаёт сотрудников `owner@ochag.kg`, `admin@ochag.kg`, `seller@ochag.kg`. Пароль задайте переменной `SEED_PASSWORD`, иначе сид сгенерирует случайный и напечатает его один раз.
 
-Переменные `.env`: `DATABASE_URL`, `AUTH_SECRET` (32+ символов, обязательно сменить), `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (без них уведомления пишутся в консоль).
+Каталог из JSON: `npm run import -- путь/к/catalog.json [папка-с-картинками]`.
 
-## Как устроен склад
-- Остаток = сумма движений `stock_movements`; `products.stock_qty / reserved_qty / cost_price` обновляются в той же транзакции.
-- Резерв и списание делает один атомарный `UPDATE ... WHERE stock - reserved >= qty`, поэтому остаток не уходит в минус даже при параллельных заказах.
-- Приход: доп. расходы распределяются пропорционально сумме позиции, себестоимость средневзвешенная. Товар без цены получает статус «Ждёт цену» и не показывается на сайте, пока владелец не поставит цену.
-- Остаток списывается при статусе «Выдан», себестоимость фиксируется в строке заказа (`cost_at_sale`).
-- Права: владелец / администратор / продавец проверяются на сервере (`requireUser`), закупка и прибыль отдаются только владельцу. Все изменения цен и остатков пишутся в `audit_log`.
+## Тесты
 
-## Аккаунты покупателей
-Регистрация в `/profile`: имя, email, пароль (от 8 символов) и его повтор; вход по email и паролю. Пароли хранятся хешем (bcrypt), после 5 неудачных входов пара IP+email блокируется на 15 минут. После входа форма заказа подставляет имя, телефон и адрес, а заказ попадает в историю профиля. Сессия: отдельная кука `ochag_customer`, к админке доступа она не даёт. Почта не нужна. Подтверждение email и сброс пароля можно добавить позже через Resend.
+```bash
+npm test            # правила Firestore + бизнес-логика на эмуляторах
+npm run test:rules  # только правила
+```
 
-## Онлайн-оплата (Finik)
-Перенесена из проекта ЧАКЫРУУ. В оформлении заказа вариант «Онлайн: картой или QR (Finik)»: сервер создаёт заказ (статус «Ожидает оплату», резерв товара на 60 минут), платёж `Payment` со статусом `pending` и отдаёт ссылку Finik, куда браузер переходит сразу. Итог оплаты приходит только вебхуком `POST /api/pay/webhook` (подпись проверяется открытым ключом Finik): заказ становится «Оплачен», платёж `paid`, владельцу уходит уведомление. При отказе платёж помечается, заказ отменяется, резерв снимается. Страница `/pay/return` опрашивает `/api/pay/status` до 45 секунд. Переменные: `FINIK_API_KEY`, `FINIK_ACCOUNT_ID`, `FINIK_PRIVATE_KEY`, `FINIK_MCC`, `FINIK_BETA`, `NEXT_PUBLIC_SITE_URL` (см. `.env.example`). Вебхук должен быть доступен из интернета, на localhost его нужно пробросить туннелем.
+Проверяется: покупатель не читает себестоимость и чужие заказы, менеджер не видит прибыль, с клиента нельзя писать в остатки, проведённый приход даёт «В наличии», продажа списывает остаток и обновляет дневную статистику, продажа сверх остатка отклоняется.
 
-## Фото товаров
-Админка → «Товары и цены» → «Фото (n)»: перетаскивание или выбор файлов (JPG, PNG, WebP, AVIF, до 10 МБ, до 10 на товар). Сервер превращает их в WebP (1600 px + миниатюра 480 px, прозрачность сохраняется, EXIF/GPS удаляются) и кладёт в Vercel Blob (если задан `BLOB_READ_WRITE_TOKEN`) или в папку `uploads/` (`UPLOAD_DIR`; на VPS её нужно включить в бэкап). Фото больше 3,5 МБ браузер уменьшает перед отправкой: лимит тела запроса на Vercel — 4,5 МБ. Первое фото — главное. Без фото витрина показывает иллюстрацию.
+## Настройка Firebase (один раз, делает владелец проекта)
+
+Два проекта: `dada-dom-dev` (разработка) и `dada-dom-prod` (бой). Тарифный план **Blaze** нужен для Cloud Storage и SMS-входа (лимиты бесплатных квот остаются).
+
+1. Console → **Authentication** → Sign-in method: включить **Google** и **Phone**. Authorized domains: добавить домен сайта и `*.vercel.app`-превью.
+2. **Firestore Database** (режим production) и **Storage** — создать, регион ближе к Бишкеку (например `europe-west`).
+3. Project settings → Your apps → Web app: скопировать конфиг в `NEXT_PUBLIC_FIREBASE_*`.
+4. Project settings → Service accounts → Generate new private key. Закодировать JSON в base64 и положить в `FIREBASE_SERVICE_ACCOUNT` (только в переменные Vercel). Файл ключа не коммитить.
+5. Задеплоить правила и индексы: `npx firebase deploy --only firestore:rules,firestore:indexes,storage --project dada-dom-prod` (или GitHub Actions: секрет `FIREBASE_SERVICE_ACCOUNT_PROD`).
+6. Первый владелец: `FIREBASE_SERVICE_ACCOUNT=… npm run set-owner iskak2512@gmail.com`, затем войти через Google на `/admin/login`.
+7. По желанию: **App Check** (reCAPTCHA Enterprise) и ограничение API-ключа по HTTP-referrer в Google Cloud Console.
 
 ## Деплой на Vercel
-1. Импортируйте репозиторий в Vercel (Framework: Next.js). Команду сборки менять не нужно: `vercel-build` сам делает `prisma generate`, `prisma migrate deploy` и `next build`.
-2. Storage → создайте PostgreSQL (Neon или Supabase через Marketplace). Задайте `DATABASE_URL`. Если у провайдера есть отдельный прямой (не pooled) адрес, добавьте его как необязательную `DIRECT_URL`: миграции при сборке пойдут через него.
-3. Storage → создайте Blob-хранилище и подключите к проекту: Vercel добавит `BLOB_READ_WRITE_TOKEN`.
-4. Добавьте `AUTH_SECRET` (случайная строка 32+ символов, например `openssl rand -base64 48`) и при желании `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
-5. Чтобы сразу получить вход в `/admin`, задайте `ADMIN_PASSWORD` (от 8 символов; email владельца по умолчанию `iskak2512@gmail.com`, меняется переменной `ADMIN_EMAIL`): при сборке создастся владелец, если в базе ещё нет сотрудников (демо-данных нет). Либо один раз создайте сотрудников с демо-данными с вашего компьютера, указав адрес боевой БД:
-   `DATABASE_URL="..." DIRECT_URL="..." SEED_PASSWORD="свой-пароль" npm run db:seed`
-   (скрипт добавляет и демо-товары; удалите их в админке или не запускайте сид, если нужна пустая база).
-6. Тариф Hobby запрещает коммерческое использование: для магазина нужен Pro.
 
-## Что ещё не сделано
-Интеграция с банком по API (вариант А), импорт из Excel, кыргызский язык, мобильное приложение.
+Репозиторий подключён к Vercel, ветка `main` → прод, остальные ветки → превью. Переменные окружения: см. `.env.example` (`NEXT_PUBLIC_FIREBASE_*`, `FIREBASE_SERVICE_ACCOUNT`, `NEXT_PUBLIC_SITE_URL`, Finik, `MBANK_*`, `REVALIDATE_SECRET`). Отдельных шагов миграций нет.
+
+## Увольнение сотрудника
+
+В админке снять галочку «Активен» (или сменить роль на покупателя): аккаунт блокируется в Firebase Auth, сессии отзываются сразу.

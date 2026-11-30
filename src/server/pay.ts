@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { db } from "./db";
+import { docRef, T, ts } from "./fs";
 import { HttpError } from "./http";
 import { createFinikPayment, finikEnvConfig, finikReady } from "./finik";
 
@@ -18,7 +18,7 @@ export async function startFinikPayment(order: { id: number; number: string; tot
   const cfg = finikEnvConfig();
   if (!finikReady(cfg)) throw new HttpError(503, "Онлайн-оплата временно недоступна");
   const paymentId = randomUUID();
-  await db.payment.create({ data: { orderId: order.id, provider: "finik", externalId: paymentId, amount: order.total, status: "pending" } });
+  await docRef("payments", paymentId).set({ orderId: order.id, provider: "finik", externalId: paymentId, amount: T(order.total), status: "pending", createdAt: ts() });
   try {
     const created = await createFinikPayment({
       paymentId,
@@ -32,7 +32,7 @@ export async function startFinikPayment(order: { id: number; number: string; tot
     return created.paymentUrl;
   } catch (e) {
     console.error("finik create payment", e);
-    await db.payment.update({ where: { externalId: paymentId }, data: { status: "failed" } });
+    await docRef("payments", paymentId).update({ status: "failed" });
     throw new HttpError(502, "Не удалось открыть оплату. Заказ создан, мы свяжемся с вами");
   }
 }

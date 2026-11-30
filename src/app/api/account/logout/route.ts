@@ -1,7 +1,7 @@
 import { handle } from "@/server/http";
-import { logoutCustomer } from "@/server/account";
+import { logout } from "@/server/auth";
 
 export const POST = handle(async () => {
-  await logoutCustomer();
+  await logout();
   return { ok: true };
 });

@@ -6,17 +6,19 @@ import { useEffect, useState, type ReactNode } from "react";
 import { BarChart3, ClipboardList, History, LogOut, Package, PackagePlus, ReceiptText, Settings, ShoppingCart, Store, Trash2, Users, Warehouse } from "lucide-react";
 import { api } from "@/lib/api";
 import { MeCtx, type Me, type Role } from "@/lib/me";
+import { signOutClient } from "@/lib/firebase-client";
 
-const ROLE_RU: Record<Role, string> = { owner: "Владелец", admin: "Администратор", seller: "Продавец" };
+const ROLE_RU: Record<Role, string> = { owner: "Владелец", manager: "Менеджер", storekeeper: "Кладовщик", cashier: "Продавец", customer: "Покупатель" };
+const STAFF: Role[] = ["owner", "manager", "storekeeper", "cashier"];
 
 const LINKS: { href: string; label: string; icon: typeof Package; roles: Role[] }[] = [
-  { href: "/admin", label: "Дашборд", icon: BarChart3, roles: ["owner", "admin", "seller"] },
-  { href: "/admin/orders", label: "Заказы", icon: ClipboardList, roles: ["owner", "admin", "seller"] },
-  { href: "/admin/pos", label: "Касса", icon: ReceiptText, roles: ["owner", "seller"] },
-  { href: "/admin/products", label: "Товары и цены", icon: Package, roles: ["owner", "admin"] },
-  { href: "/admin/receipts", label: "Приход", icon: PackagePlus, roles: ["owner", "admin"] },
-  { href: "/admin/stock", label: "Остатки", icon: Warehouse, roles: ["owner", "admin", "seller"] },
-  { href: "/admin/writeoffs", label: "Списания", icon: Trash2, roles: ["owner", "admin"] },
+  { href: "/admin", label: "Дашборд", icon: BarChart3, roles: STAFF },
+  { href: "/admin/orders", label: "Заказы", icon: ClipboardList, roles: ["owner", "manager", "cashier"] },
+  { href: "/admin/pos", label: "Касса", icon: ReceiptText, roles: ["owner", "manager", "cashier"] },
+  { href: "/admin/products", label: "Товары и цены", icon: Package, roles: ["owner", "manager", "storekeeper"] },
+  { href: "/admin/receipts", label: "Приход", icon: PackagePlus, roles: ["owner", "storekeeper"] },
+  { href: "/admin/stock", label: "Остатки", icon: Warehouse, roles: STAFF },
+  { href: "/admin/writeoffs", label: "Списания", icon: Trash2, roles: ["owner", "storekeeper"] },
   { href: "/admin/users", label: "Пользователи", icon: Users, roles: ["owner"] },
   { href: "/admin/settings", label: "Настройки", icon: Settings, roles: ["owner"] },
   { href: "/admin/audit", label: "Журнал", icon: History, roles: ["owner"] },
@@ -36,7 +38,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   if (isLogin) return <>{children}</>;
   if (!me) return <p style={{ padding: 48, textAlign: "center" }} className="muted">Загрузка…</p>;
 
-  const logout = async () => { await api("/api/auth/logout", { method: "POST", body: {} }); setMe(null); router.replace("/admin/login"); };
+  const logout = async () => { await api("/api/auth/logout", { method: "POST", body: {} }); await signOutClient(); setMe(null); router.replace("/admin/login"); };
   const cur = (h: string) => (h === "/admin" ? path === "/admin" : path.startsWith(h)) ? "page" : undefined;
 
   return (
@@ -53,7 +55,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           ))}
           <Link href="/"><Store size={18} strokeWidth={1.75} />На сайт</Link>
           <button onClick={logout}><LogOut size={18} strokeWidth={1.75} />Выйти</button>
-          <div className="who">{me.name}<br />{ROLE_RU[me.role]}</div>
+          <div className="who">{me.name || me.email}<br />{ROLE_RU[me.role]}</div>
         </nav>
         <div className="admin__main">{children}</div>
       </div>

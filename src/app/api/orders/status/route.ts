@@ -1,6 +1,6 @@
-import { db } from "@/server/db";
+import { col, S } from "@/server/fs";
 import { handle, notFound } from "@/server/http";
-import { STATUS_RU } from "@/server/orders";
+import { STATUS_RU, type OrderDoc } from "@/server/orders";
 
 const digits = (s: string) => s.replace(/\D/g, "");
 
@@ -9,10 +9,11 @@ export const GET = handle(async (req: Request) => {
   const u = new URL(req.url);
   const number = digits(u.searchParams.get("number") ?? "");
   const phone = digits(u.searchParams.get("phone") ?? "");
-  const o = await db.order.findUnique({ where: { number }, include: { customer: true, items: { include: { product: true } } } });
-  if (!o || phone.length < 9 || ![o.contactPhone, o.customer?.phone].some((x) => x && digits(x).slice(-9) === phone.slice(-9))) throw notFound("Заказ не найден. Проверьте номер и телефон");
+  const snap = number ? await col("orders").where("number", "==", number).limit(1).get() : null;
+  const o = snap?.docs[0]?.data() as OrderDoc | undefined;
+  if (!o || phone.length < 9 || !o.customer?.phone || digits(o.customer.phone).slice(-9) !== phone.slice(-9)) throw notFound("Заказ не найден. Проверьте номер и телефон");
   return {
-    number: o.number, status: o.status, statusLabel: STATUS_RU[o.status], total: o.total, createdAt: o.createdAt,
-    items: o.items.map((i) => ({ name: i.product.nameRu, qty: i.qty, price: i.price })),
+    number: o.number, status: o.status, statusLabel: STATUS_RU[o.status], total: S(o.total), createdAt: o.createdAt.toDate(),
+    items: o.items.map((i) => ({ name: i.name, qty: i.qty, price: S(i.price) })),
   };
 });
