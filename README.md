@@ -11,7 +11,7 @@ npx prisma migrate deploy      # создать таблицы
 npm run db:seed                # демо-данные
 npm run dev                    # http://localhost:3000 , админка /admin
 ```
-Сид создаёт сотрудников `owner@ochag.kg`, `admin@ochag.kg`, `seller@ochag.kg`. Пароль задайте переменной `SEED_PASSWORD`, иначе сид сгенерирует случайный и напечатает его один раз.
+Демо-вход (пароль `Ochag#2026`, меняется переменной `SEED_PASSWORD`): `owner@ochag.kg`, `admin@ochag.kg`, `seller@ochag.kg`.
 
 Переменные `.env`: `DATABASE_URL`, `AUTH_SECRET` (32+ символов, обязательно сменить), `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` (без них уведомления пишутся в консоль).
 
@@ -36,7 +36,7 @@ npm run dev                    # http://localhost:3000 , админка /admin
 2. Storage → создайте PostgreSQL (Neon или Supabase через Marketplace). Задайте `DATABASE_URL`. Если у провайдера есть отдельный прямой (не pooled) адрес, добавьте его как необязательную `DIRECT_URL`: миграции при сборке пойдут через него.
 3. Storage → создайте Blob-хранилище и подключите к проекту: Vercel добавит `BLOB_READ_WRITE_TOKEN`.
 4. Добавьте `AUTH_SECRET` (случайная строка 32+ символов, например `openssl rand -base64 48`) и при желании `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
-5. Чтобы сразу получить вход в `/admin`, задайте `ADMIN_PASSWORD` (от 8 символов; email владельца по умолчанию `iskak2512@gmail.com`, меняется переменной `ADMIN_EMAIL`): при сборке создастся владелец, если в базе ещё нет сотрудников (демо-данных нет). Либо один раз создайте сотрудников с демо-данными с вашего компьютера, указав адрес боевой БД:
+5. После первого деплоя один раз создайте сотрудников с вашего компьютера, указав адрес боевой БД:
    `DATABASE_URL="..." DIRECT_URL="..." SEED_PASSWORD="свой-пароль" npm run db:seed`
    (скрипт добавляет и демо-товары; удалите их в админке или не запускайте сид, если нужна пустая база).
 6. Тариф Hobby запрещает коммерческое использование: для магазина нужен Pro.

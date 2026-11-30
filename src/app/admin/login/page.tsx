@@ -31,6 +31,7 @@ export default function LoginPage() {
       <GlassInput id="password" name="password" type="password" label="Пароль" autoComplete="current-password" required />
       {error && <p className="alert" role="alert">{error}</p>}
       <GlassButton type="submit" block disabled={busy}>{busy ? "Входим…" : "Войти"}</GlassButton>
+      <p className="muted">Вход в админку: owner@ochag.kg (или admin@ochag.kg, seller@ochag.kg), пароль Ochag#2026</p>
     </form>
   );
 }

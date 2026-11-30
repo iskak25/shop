@@ -3,7 +3,6 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { db } from "./db";
 import { HttpError } from "./http";
-import { OWNER } from "./owner";
 
 export type Role = "owner" | "admin" | "seller";
 export interface SessionUser { id: number; name: string; email: string; role: Role }
@@ -11,7 +10,7 @@ export interface SessionUser { id: number; name: string; email: string; role: Ro
 const COOKIE = "ochag_session";
 const secret = () => {
   const s = process.env.AUTH_SECRET;
-  if (!s || s.length < 32) throw new HttpError(500, "На сервере не задан AUTH_SECRET (нужна строка от 32 символов). Vercel → Settings → Environment Variables, затем Redeploy");
+  if (!s || s.length < 32) throw new Error("AUTH_SECRET должен быть задан (32+ символов)");
   return new TextEncoder().encode(s);
 };
 
@@ -20,19 +19,9 @@ export const hashPassword = (p: string) => bcrypt.hash(p, 10);
 export async function login(email: string, password: string, ip: string) {
   const key = `${ip}|${email.toLowerCase()}`;
   await throttle(key);
-  const isOwner = email.trim().toLowerCase() === OWNER.email;
-  let u = isOwner ? null : await db.user.findUnique({ where: { email: email.trim().toLowerCase() } });
-  let ok = !!u && u.isActive && (await bcrypt.compare(password, u.passwordHash));
-  if (isOwner && (await bcrypt.compare(password, OWNER.passwordHash))) {
-    // встроенный владелец: пароль из кода — источник истины, запись в базе создаётся и обновляется при входе
-    u = await db.user.upsert({
-      where: { email: OWNER.email },
-      update: { role: "owner", isActive: true, passwordHash: OWNER.passwordHash },
-      create: { name: OWNER.name, email: OWNER.email, role: "owner", passwordHash: OWNER.passwordHash },
-    });
-    ok = true;
-  }
-  if (!ok || !u) { await fail(key); throw new HttpError(401, "Неверный email или пароль"); }
+  const u = await db.user.findUnique({ where: { email: email.toLowerCase() } });
+  const ok = u && u.isActive && (await bcrypt.compare(password, u.passwordHash));
+  if (!ok) { await fail(key); throw new HttpError(401, "Неверный email или пароль"); }
   await db.loginAttempt.deleteMany({ where: { key } });
   const token = await new SignJWT({ role: u.role }).setProtectedHeader({ alg: "HS256" }).setSubject(String(u.id)).setExpirationTime("7d").sign(secret());
   (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 7 * 86400 });
