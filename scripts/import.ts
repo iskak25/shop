@@ -38,7 +38,7 @@ async function main() {
   const catIds: Record<string, number> = {};
   for (const [i, c] of cat.categories.filter((c) => used.has(c.slug)).entries()) catIds[c.slug] = await ensureCategory(c.slug, c.name, 10 + i);
 
-  let created = 0, updated = 0, images = 0;
+  let created = 0, updated = 0, images = 0, storageDown = false;
   for (const p of cat.products) {
     for (const v of p.variants) {
       const lbl = label(v);
@@ -73,11 +73,17 @@ async function main() {
       // файл по имени из JSON, иначе любой файл, в имени которого есть код поста-источника
       const byPost = [...files].find((f) => /\.(jpe?g|png|webp)$/i.test(f) && p.source_posts?.some((c) => f.includes(c)));
       const pic = [v.image, p.images?.[0]].find((f) => f && files.has(f)) ?? byPost;
-      if (pic && !hasImages) {
-        const saved = await saveImage(new File([await readFile(path.join(dir, pic))], pic, { type: "image/jpeg" }));
-        const [imageId] = await allocIds("images");
-        await docRef("products", id).update({ images: [{ id: imageId, path: saved }] });
-        images++;
+      if (pic && !hasImages && !storageDown) {
+        try {
+          const saved = await saveImage(new File([await readFile(path.join(dir, pic))], pic, { type: "image/jpeg" }));
+          const [imageId] = await allocIds("images");
+          await docRef("products", id).update({ images: [{ id: imageId, path: saved }] });
+          images++;
+        } catch (e) {
+          // нет бакета Storage (не включён в консоли): товары грузим без фото, фото добавит повторный запуск
+          storageDown = true;
+          console.warn(`Фото не загружены: ${(e as Error).message}. Включите Storage в консоли Firebase и запустите импорт ещё раз.`);
+        }
       }
     }
   }

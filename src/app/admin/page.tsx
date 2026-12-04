@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PageSkeleton } from "@/components/skeleton";
 import { useState } from "react";
 import { useLoad } from "@/lib/api";
 import { fmt } from "@/lib/data";
@@ -38,6 +39,7 @@ export default function Dashboard() {
   const { data: d, error } = useLoad<Dash>(`/api/admin/dashboard?period=${period}`);
   const owner = me.role === "owner";
 
+  if (!d && !error) return <PageSkeleton kind="cards" />;
   return (
     <>
       <div className="row-gap" style={{ justifyContent: "space-between" }}>

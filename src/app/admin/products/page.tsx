@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { PageSkeleton } from "@/components/skeleton";
 import { GlassButton } from "@/components/glass";
 import { api, useLoad } from "@/lib/api";
 import { fmt } from "@/lib/data";
@@ -106,6 +107,7 @@ export default function ProductsPage() {
 
   const awaiting = data?.products.filter((p) => p.status === "awaiting_price").length ?? 0;
 
+  if (!data && !error) return <PageSkeleton kind="table" cols={8} />;
   return (
     <>
       <div className="row-gap" style={{ justifyContent: "space-between" }}>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PageSkeleton } from "@/components/skeleton";
 import { GlassButton } from "@/components/glass";
 import { api, dt, useLoad } from "@/lib/api";
 import { fmt } from "@/lib/data";
@@ -31,6 +32,7 @@ export default function WriteoffsPage() {
     catch (e) { setErr((e as Error).message); }
   };
 
+  if (!data && !error) return <PageSkeleton kind="table" cols={5} />;
   return (
     <>
       <h1 className="display">Списания: бой, брак</h1>

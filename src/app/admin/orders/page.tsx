@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PageSkeleton } from "@/components/skeleton";
 import { GlassButton } from "@/components/glass";
 import { api, dt, useLoad } from "@/lib/api";
 import { fmt } from "@/lib/data";
@@ -60,6 +61,7 @@ export default function OrdersPage() {
   };
 
   const selectable = pr?.products.filter((p) => p.salePrice && p.available > 0) ?? [];
+  if (!data && !error) return <PageSkeleton kind="table" cols={7} />;
   return (
     <>
       <div className="row-gap" style={{ justifyContent: "space-between" }}>

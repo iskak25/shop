@@ -26,7 +26,8 @@ let configured = false;
 export function db(): Firestore {
   const f = getFirestore(app());
   if (!configured) {
-    f.settings({ ignoreUndefinedProperties: true });
+    // в dev модуль перезагружается, а экземпляр Firestore остаётся: повторный settings() бросает ошибку
+    try { f.settings({ ignoreUndefinedProperties: true }); } catch { /* уже настроен */ }
     configured = true;
   }
   return f;

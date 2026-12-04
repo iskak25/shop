@@ -19,7 +19,7 @@ service cloud.firestore {
       allow read: if signedIn() && (request.auth.uid == uid || isOwner());
       allow create: if false;
       allow update: if signedIn() && request.auth.uid == uid
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isActive', 'email']);
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'isActive', 'email', 'consentAt', 'consentVersion']);
       allow delete: if false;
     }
 

@@ -7,6 +7,7 @@ import { BarChart3, ClipboardList, History, LogOut, Package, PackagePlus, Receip
 import { api } from "@/lib/api";
 import { MeCtx, type Me, type Role } from "@/lib/me";
 import { signOutClient } from "@/lib/firebase-client";
+import { PageSkeleton, Skeleton } from "@/components/skeleton";
 
 const ROLE_RU: Record<Role, string> = { owner: "Владелец", manager: "Менеджер", storekeeper: "Кладовщик", cashier: "Продавец", customer: "Покупатель" };
 const STAFF: Role[] = ["owner", "manager", "storekeeper", "cashier"];
@@ -28,17 +29,26 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const [me, setMe] = useState<Me | null>(null);
+  // последний известный пользователь из sessionStorage: меню рисуется сразу, роль перепроверяется в фоне
+  useEffect(() => { try { const c = sessionStorage.getItem("dd_me"); if (c) setMe((m) => m ?? JSON.parse(c)); } catch { /* нет доступа к хранилищу */ } }, []);
   const isLogin = path === "/admin/login";
 
   useEffect(() => {
     if (isLogin) return;
-    api<{ user: Me }>("/api/auth/me").then((r) => setMe(r.user)).catch(() => router.replace("/admin/login"));
+    api<{ user: Me }>("/api/auth/me").then((r) => { setMe(r.user); try { sessionStorage.setItem("dd_me", JSON.stringify(r.user)); } catch { /* ignore */ } }).catch(() => { try { sessionStorage.removeItem("dd_me"); } catch { /* ignore */ } setMe(null); router.replace("/admin/login"); });
   }, [isLogin, router]);
 
   if (isLogin) return <>{children}</>;
-  if (!me) return <p style={{ padding: 48, textAlign: "center" }} className="muted">Загрузка…</p>;
+  if (!me) return (
+    <div className="admin">
+      <nav className="admin__nav glass-dark" aria-label="Загрузка меню">
+        {Array.from({ length: 7 }, (_, i) => <Skeleton key={i} h={36} r={12} style={{ margin: "10px 0", opacity: 0.5 }} />)}
+      </nav>
+      <div className="admin__main"><PageSkeleton /></div>
+    </div>
+  );
 
-  const logout = async () => { await api("/api/auth/logout", { method: "POST", body: {} }); await signOutClient(); setMe(null); router.replace("/admin/login"); };
+  const logout = async () => { await api("/api/auth/logout", { method: "POST", body: {} }); await signOutClient(); try { sessionStorage.removeItem("dd_me"); } catch { /* ignore */ } setMe(null); router.replace("/admin/login"); };
   const cur = (h: string) => (h === "/admin" ? path === "/admin" : path.startsWith(h)) ? "page" : undefined;
 
   return (

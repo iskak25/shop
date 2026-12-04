@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Reveal, GlassButton, GlassInput } from "@/components/glass";
 import { UserProfilePanel } from "@/components/product";
 import { SignIn } from "@/components/SignIn";
+import { ListSkeleton } from "@/components/skeleton";
 import { api } from "@/lib/api";
 import { fmt } from "@/lib/data";
 import { useAccount, type Account } from "@/lib/account";
@@ -29,7 +30,7 @@ function Orders() {
   return (
     <section id="orders" className="glass-light panel" style={{ padding: 28 }}>
       <h2 className="display h2" style={{ marginBottom: 12 }}>История заказов</h2>
-      {rows === null ? <p className="muted small">Загружаем…</p> : rows.length === 0 ? (
+      {rows === null ? <ListSkeleton rows={2} /> : rows.length === 0 ? (
         <p className="muted">Заказов пока нет. Оформленные после входа заказы появятся здесь.</p>
       ) : rows.map((o) => (
         <div key={o.number} className="order-row">
@@ -80,7 +81,7 @@ export default function ProfilePage() {
       <Reveal className="profile">
         <UserProfilePanel expanded />
         <div className="stack">
-          {account === undefined ? <p className="muted">Загружаем…</p> : account === null ? <AuthBlock /> : (<><Details account={account} /><Orders /></>)}
+          {account === undefined ? <ListSkeleton rows={3} /> : account === null ? <AuthBlock /> : (<><Details account={account} /><Orders /></>)}
         </div>
       </Reveal>
     </div>

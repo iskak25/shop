@@ -662,6 +662,9 @@ textarea.input { padding: 14px 16px; min-height: 90px; resize: vertical; }
 @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
 .checkout { display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; max-width: 1100px; margin: 0 auto; align-items: start; }
 @media (max-width: 899px) { .checkout { grid-template-columns: 1fr; } }
+.consent { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; cursor: pointer; }
+.consent input { accent-color: var(--accent); width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.consent a { color: var(--accent-text); text-decoration: underline; }
 .stack { display: flex; flex-direction: column; gap: 20px; }
 .choice { display: grid; gap: 10px; }
 .choice__item {
@@ -840,3 +843,23 @@ button.picker__btn:hover { background: rgba(16,42,67,0.1); }
 .tbl thead th { position: sticky; top: 0; z-index: 5; background: #f3f7fa; box-shadow: 0 1px 0 rgba(16,42,67,0.14), 0 6px 10px -8px rgba(16,42,67,0.25); }
 /* на широких экранах обёртка не должна быть областью прокрутки, иначе sticky цепляется к ней, а не к окну; на узких остаётся горизонтальная прокрутка */
 @media (min-width: 1100px) { .table-wrap { overflow: visible; } }
+
+/* ── скелетоны, индикатор загрузки, состояние «кнопка работает» ── */
+.skel { display: inline-block; max-width: 100%; vertical-align: middle; background: linear-gradient(90deg, rgba(16,42,67,0.07) 25%, rgba(16,42,67,0.14) 37%, rgba(16,42,67,0.07) 63%); background-size: 400% 100%; border-radius: 8px; animation: skel-shimmer 1.4s ease infinite; }
+div.skel, .stack > .skel { display: block; }
+@keyframes skel-shimmer { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+
+.topbar { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 1000; pointer-events: none; opacity: 0; transition: opacity 0.2s; overflow: hidden; }
+.topbar::before { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--accent, #f28c28), transparent); animation: topbar-slide 1s ease-in-out infinite; }
+.topbar.is-on { opacity: 1; transition-delay: 0.12s; } /* короткие запросы полосу не мигают */
+@keyframes topbar-slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+
+.spin { display: inline-block; width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: -0.15em; margin-right: 8px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.btn.is-loading { cursor: progress; opacity: 0.85; pointer-events: none; }
+/* пока идёт запись на сервер, кнопки не принимают повторных нажатий, а нажатая показывает вращающийся значок */
+html[data-mutating] .btn, html[data-mutating] .btn-sm { cursor: progress; }
+html[data-mutating] .btn:not(.is-loading):focus:not(:disabled) { pointer-events: none; }
+html[data-mutating] .btn:focus:not(.is-loading)::before { content: ""; display: inline-block; width: 1em; height: 1em; margin-right: 8px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: -0.15em; }
+
+@media (prefers-reduced-motion: reduce) { .skel, .topbar::before, .spin { animation-duration: 3s; } }

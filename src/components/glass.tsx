@@ -2,7 +2,7 @@
 
 import { motion, AnimatePresence, type HTMLMotionProps } from "framer-motion";
 import { X } from "lucide-react";
-import { useEffect, useRef, type ButtonHTMLAttributes, type ElementType, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ButtonHTMLAttributes, type ElementType, type InputHTMLAttributes, type ReactNode } from "react";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -42,9 +42,28 @@ export function GlassButton({
   variant = "primary",
   block,
   className = "",
+  loading,
+  onClick,
+  children,
+  disabled,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "glass"; block?: boolean }) {
-  return <button className={`btn btn--${variant} ${block ? "btn--block" : ""} ${className}`} {...rest} />;
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "glass"; block?: boolean; loading?: boolean }) {
+  // если обработчик клика асинхронный, кнопка сама показывает вращающийся значок и блокируется до конца
+  const [pending, setPending] = useState(false);
+  const busy = loading || pending;
+  const click = (e: MouseEvent<HTMLButtonElement>) => {
+    const r = onClick?.(e) as unknown;
+    if (r && typeof (r as Promise<unknown>).then === "function") {
+      setPending(true);
+      (r as Promise<unknown>).then(() => setPending(false), () => setPending(false));
+    }
+  };
+  return (
+    <button className={`btn btn--${variant} ${block ? "btn--block" : ""} ${busy ? "is-loading" : ""} ${className}`} disabled={disabled || busy} aria-busy={busy || undefined} onClick={onClick ? click : undefined} {...rest}>
+      {busy && <span className="spin" aria-hidden />}
+      {children}
+    </button>
+  );
 }
 
 export function IconButton({

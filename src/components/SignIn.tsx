@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { GlassButton, GlassInput } from "@/components/glass";
 import { api } from "@/lib/api";
@@ -12,10 +13,11 @@ export function SignIn({ phone = true, onDone }: { phone?: boolean; onDone: (rol
   const [number, setNumber] = useState("+996");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
+  const [agree, setAgree] = useState(false);
   const confirm = useRef<((c: string) => Promise<string>) | null>(null);
 
   const finish = async (idToken: string) => {
-    const r = await api<{ role: string }>("/api/auth/session", { body: { idToken } });
+    const r = await api<{ role: string }>("/api/auth/session", { body: { idToken, consent: agree } });
     onDone(r.role);
   };
   const run = async (fn: () => Promise<void>) => {
@@ -38,14 +40,21 @@ export function SignIn({ phone = true, onDone }: { phone?: boolean; onDone: (rol
 
   return (
     <div className="stack">
-      <GlassButton type="button" block onClick={google} disabled={busy}>Войти через Google</GlassButton>
+      <label className="consent">
+        <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+        <span>
+          Я согласен(на) на сбор, хранение и обработку моих персональных данных (имя, телефон, email, адрес, история заказов) на условиях{" "}
+          <Link href="/privacy" target="_blank">политики конфиденциальности</Link>
+        </span>
+      </label>
+      <GlassButton type="button" block onClick={google} disabled={busy || !agree}>Войти через Google</GlassButton>
       {phone && (
         <>
           <p className="small muted" style={{ textAlign: "center", margin: 0 }}>или по номеру телефона</p>
           {!sent ? (
             <form onSubmit={sendCode} className="stack" noValidate>
               <GlassInput id="si-phone" type="tel" inputMode="tel" autoComplete="tel" label="Телефон" placeholder="+996700123456" value={number} onChange={(e) => setNumber(e.target.value)} />
-              <GlassButton type="submit" variant="glass" block disabled={busy || number.replace(/\D/g, "").length < 11}>Получить код по SMS</GlassButton>
+              <GlassButton type="submit" variant="glass" block disabled={busy || !agree || number.replace(/\D/g, "").length < 11}>Получить код по SMS</GlassButton>
             </form>
           ) : (
             <form onSubmit={verify} className="stack" noValidate>

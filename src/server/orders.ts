@@ -166,7 +166,11 @@ export async function setOrderStatus(id: number, status: string, actor: SessionU
 }
 
 /** Снимает резерв у заявок на рассрочку, которые не оформили за отведённое время. */
+let lastExpireCheck = 0;
 export async function expireReservations() {
+  // вызывается при каждом открытии дашборда и заказов; проверять чаще раза в минуту незачем
+  if (Date.now() - lastExpireCheck < 60_000) return 0;
+  lastExpireCheck = Date.now();
   const snap = await col("orders").where("reserveUntil", "<", ts()).get();
   const due = snap.docs.filter((d) => ["new", "awaiting_payment"].includes(d.data().status));
   for (const d of due) await setOrderStatus(d.data().id, "cancelled", null).catch(() => {});

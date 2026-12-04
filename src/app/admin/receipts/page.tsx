@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PageSkeleton } from "@/components/skeleton";
 import { GlassButton } from "@/components/glass";
 import { api, dt, useLoad } from "@/lib/api";
 import { fmt } from "@/lib/data";
@@ -39,6 +40,7 @@ export default function ReceiptsPage() {
     catch (e) { setErr((e as Error).message); }
   };
 
+  if (!data && !error) return <PageSkeleton kind="table" cols={6} />;
   return (
     <>
       <div className="row-gap" style={{ justifyContent: "space-between" }}>

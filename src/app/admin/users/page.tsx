@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { PageSkeleton } from "@/components/skeleton";
 import { GlassButton } from "@/components/glass";
 import { api, useLoad } from "@/lib/api";
 import { useStore } from "@/lib/store";
@@ -31,6 +32,7 @@ export default function UsersPage() {
     } catch (x) { setErr((x as Error).message); }
   };
 
+  if (!data && !error) return <PageSkeleton kind="table" cols={4} />;
   return (
     <>
       <h1 className="display">Пользователи</h1>
