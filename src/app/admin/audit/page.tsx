@@ -1,6 +1,7 @@
 "use client";
 
 import { dt, useLoad } from "@/lib/api";
+import { PageSkeleton } from "@/components/skeleton";
 import { SortTh, useSort } from "@/lib/sort";
 
 interface L { id: number; user: string; action: string; entity: string; entityId: number | null; before: unknown; after: unknown; createdAt: string }
@@ -12,6 +13,7 @@ export default function AuditPage() {
   const { sorted, sort, toggle } = useSort(data?.log ?? [], {
     when: (l) => new Date(l.createdAt).getTime(), user: (l) => l.user, action: (l) => l.action, before: (l) => short(l.before), after: (l) => short(l.after),
   }, { key: "when", dir: "desc" });
+  if (!data && !error) return <PageSkeleton kind="table" cols={5} />;
   return (
     <>
       <h1 className="display">Журнал действий</h1>

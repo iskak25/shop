@@ -1,15 +1,17 @@
-import { db } from "@/server/db";
+import { col, dateOf, S } from "@/server/fs";
 import { handle } from "@/server/http";
-import { requireCustomer } from "@/server/account";
-import { STATUS_RU } from "@/server/orders";
+import { requireSignedIn } from "@/server/auth";
+import { STATUS_RU, type OrderDoc } from "@/server/orders";
 
+/** История заказов покупателя: только его собственные (uid заказа совпадает с uid сессии). */
 export const GET = handle(async () => {
-  const c = await requireCustomer();
-  const rows = await db.order.findMany({ where: { customerId: c.id }, orderBy: { createdAt: "desc" }, include: { items: { include: { product: true } } } });
+  const u = await requireSignedIn();
+  const snap = await col("orders").where("uid", "==", u.id).get();
+  const rows = snap.docs.map((d) => d.data() as OrderDoc).sort((a, b) => b.id - a.id);
   return {
     orders: rows.map((o) => ({
-      number: o.number, createdAt: o.createdAt, status: o.status, statusLabel: STATUS_RU[o.status] ?? o.status, total: o.total,
-      items: o.items.map((i) => `${i.product.nameRu} × ${i.qty}`),
+      number: o.number, createdAt: dateOf(o.createdAt), status: o.status, statusLabel: STATUS_RU[o.status] ?? o.status, total: S(o.total),
+      items: o.items.map((i) => `${i.name} × ${i.qty}`),
     })),
   };
 });

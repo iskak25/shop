@@ -1,20 +1,21 @@
 import { z } from "zod";
-import { db } from "@/server/db";
-import { handle, conflict } from "@/server/http";
+import { col, S } from "@/server/fs";
+import { handle } from "@/server/http";
 import { requireUser } from "@/server/auth";
-import { audit } from "@/server/support";
-import { slugify } from "@/server/slug";
+import { createProduct, listProducts } from "@/server/products";
 
 export const GET = handle(async () => {
   const u = await requireUser();
-  const rows = await db.product.findMany({ where: { status: { not: "archived" } }, include: { category: true, brand: true, images: { orderBy: { sort: "asc" } } }, orderBy: { id: "asc" } });
+  const owner = u.role === "owner";
+  const [rows, cats] = await Promise.all([listProducts(owner), col("categories").get()]);
+  const catName = new Map(cats.docs.map((c) => [c.data().id as number, c.data().nameRu as string]));
   return {
-    products: rows.map((p) => ({
-      id: p.id, sku: p.sku, barcode: p.barcode, name: p.nameRu, description: p.description, category: p.category.nameRu, categoryId: p.categoryId, brand: p.brand?.name ?? null,
-      unit: p.unit, salePrice: p.salePrice, oldPrice: p.oldPrice, stock: p.stockQty, reserved: p.reservedQty, available: p.stockQty - p.reservedQty,
-      thumb: p.images[0] ? `/api/files/${p.images[0].path}-sm.webp` : null, photos: p.images.length,
+    products: rows.filter((r) => r.p.status !== "archived").map(({ p, qty, reserved, cost }) => ({
+      id: p.id, sku: p.sku, barcode: p.barcode, name: p.nameRu, description: p.description, category: catName.get(p.categoryId) ?? "—", categoryId: p.categoryId, brand: p.brand,
+      unit: p.unit, salePrice: p.salePrice == null ? null : S(p.salePrice), oldPrice: p.oldPrice == null ? null : S(p.oldPrice), stock: qty, reserved, available: qty - reserved,
+      thumb: p.images?.[0] ? `/api/files/${p.images[0].path}-sm.webp` : null, photos: p.images?.length ?? 0,
       minQty: p.minQty, isPublished: p.isPublished, installmentAllowed: p.installmentAllowed, status: p.status,
-      ...(u.role === "owner" ? { costPrice: p.costPrice } : {}),
+      ...(owner ? { costPrice: S(cost) } : {}),
     })),
   };
 });
@@ -38,18 +39,8 @@ const schema = z.object({
   attributes: attrs.default({ kind: "pot", colors: [], sizes: [], specs: [] }),
 });
 
+/** Новая карточка товара (владелец, менеджер, кладовщик). */
 export const POST = handle(async (req: Request) => {
-  const u = await requireUser("owner", "admin");
-  const b = schema.parse(await req.json());
-  let slug = slugify(b.nameRu);
-  if (await db.product.findUnique({ where: { slug } })) slug = `${slug}-${Date.now().toString(36)}`;
-  const count = await db.product.count();
-  const sku = b.sku || `OC-${String(count + 1).padStart(4, "0")}`;
-  if (await db.product.findUnique({ where: { sku } })) throw conflict("Артикул уже используется");
-  const brand = b.brand ? await db.brand.upsert({ where: { name: b.brand }, update: {}, create: { name: b.brand } }) : null;
-  const p = await db.product.create({
-    data: { nameRu: b.nameRu, nameKy: b.nameKy, slug, sku, barcode: b.barcode || null, categoryId: b.categoryId, brandId: brand?.id, description: b.description, unit: b.unit, minQty: b.minQty, attributes: b.attributes },
-  });
-  await audit(db, u.id, "product.create", "product", p.id, null, { name: b.nameRu, sku });
-  return { id: p.id };
+  const u = await requireUser("owner", "manager", "storekeeper");
+  return { id: (await createProduct(u.id, schema.parse(await req.json()))).id };
 });

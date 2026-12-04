@@ -1,13 +1,16 @@
 import { z } from "zod";
-import { db } from "@/server/db";
-import { HttpError, handle } from "@/server/http";
-import { getCustomer, requireCustomer } from "@/server/account";
+import { docRef } from "@/server/fs";
+import { handle } from "@/server/http";
+import { getUser, requireSignedIn } from "@/server/auth";
 
-const view = (c: { name: string; email: string | null; phone: string | null; address: string | null }) => ({ name: c.name, email: c.email, phone: c.phone, address: c.address });
+const view = (d: Record<string, unknown> | undefined) => ({
+  name: (d?.name as string) ?? "", email: (d?.email as string | null) ?? null, phone: (d?.phone as string | null) ?? null, address: (d?.address as string | null) ?? null,
+});
 
 export const GET = handle(async () => {
-  const c = await getCustomer();
-  return { customer: c ? view(c) : null };
+  const u = await getUser();
+  if (!u) return { customer: null };
+  return { customer: { ...view((await docRef("users", u.id).get()).data()), role: u.role } };
 });
 
 const patch = z.object({
@@ -16,10 +19,11 @@ const patch = z.object({
   address: z.string().trim().max(200).optional(),
 });
 
+/** Профиль меняет сам пользователь; роль через этот маршрут не меняется. */
 export const PATCH = handle(async (req: Request) => {
-  const c = await requireCustomer();
+  const u = await requireSignedIn();
   const b = patch.parse(await req.json());
-  const phone = b.phone || null;
-  if (phone && phone !== c.phone && (await db.customer.findUnique({ where: { phone } }))) throw new HttpError(409, "Этот телефон уже привязан к другому профилю");
-  return { customer: view(await db.customer.update({ where: { id: c.id }, data: { name: b.name, phone, address: b.address || null } })) };
+  const ref = docRef("users", u.id);
+  await ref.set({ name: b.name, ...(b.phone !== undefined ? { phone: b.phone || null } : {}), ...(b.address !== undefined ? { address: b.address || null } : {}) }, { merge: true });
+  return { customer: view((await ref.get()).data()) };
 });

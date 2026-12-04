@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { PageSkeleton } from "@/components/skeleton";
 import { GlassButton } from "@/components/glass";
 import { api, useLoad } from "@/lib/api";
 import { fmt } from "@/lib/data";
@@ -53,6 +54,7 @@ export default function PosPage() {
       </div>
     );
 
+  if (!data) return <PageSkeleton kind="table" cols={5} />;
   return (
     <>
       <h1 className="display">Касса</h1>

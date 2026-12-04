@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PageSkeleton } from "@/components/skeleton";
 import { GlassButton } from "@/components/glass";
 import { api, dt, useLoad } from "@/lib/api";
 import { fmt } from "@/lib/data";
@@ -17,7 +18,7 @@ const TYPE_RU: Record<string, string> = { receipt: "Приход", sale: "Про
 export default function StockPage() {
   const me = useMe();
   const owner = me.role === "owner";
-  const canCount = me.role !== "seller";
+  const canCount = me.role === "owner" || me.role === "storekeeper";
   const { data, reload, error } = useLoad<{ stock: S[] }>("/api/admin/stock");
   const { notify } = useStore();
   const [low, setLow] = useState(false);
@@ -43,6 +44,7 @@ export default function StockPage() {
   };
   const showMv = async (s: S) => setMv({ name: s.name, rows: (await api<{ movements: never[] }>(`/api/admin/stock?movements=${s.id}`)).movements });
 
+  if (!data && !error) return <PageSkeleton kind="table" cols={8} />;
   return (
     <>
       <div className="row-gap" style={{ justifyContent: "space-between" }}>

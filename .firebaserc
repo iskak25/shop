@@ -1,0 +1,3 @@
+{
+  "projects": { "default": "dada-dom-dev", "dev": "dada-dom-dev", "prod": "dada-dom-prod" }
+}

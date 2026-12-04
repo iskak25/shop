@@ -237,11 +237,11 @@ export function UserProfilePanel({ expanded }: { expanded?: boolean }) {
           <div className="avatar" aria-hidden>{initials(account)}</div>
           <div>
             <div style={{ fontWeight: 600 }}>{account.name.trim() || "Покупатель"}</div>
-            <div className="small muted">{account.email}</div>
+            <div className="small muted">{account.email || account.phone}</div>
           </div>
         </div>
       ) : (
-        <p className="small muted" style={{ margin: "0 0 12px" }}>{account === undefined ? "Загружаем…" : "Войдите или зарегистрируйтесь, чтобы видеть историю заказов."}</p>
+        <p className="small muted" style={{ margin: "0 0 12px" }}>{account === undefined ? "Загружаем…" : "Войдите через Google или по SMS, чтобы видеть историю заказов."}</p>
       )}
       <ul className="menu-list">
         <li><Link href="/profile">{account ? "Профиль" : "Войти"}</Link></li>

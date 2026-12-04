@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PageSkeleton } from "@/components/skeleton";
 import { GlassButton } from "@/components/glass";
 import { api, useLoad } from "@/lib/api";
 import { useStore } from "@/lib/store";
@@ -18,6 +19,7 @@ export default function SettingsPage() {
     catch (e) { setErr((e as Error).message); }
   };
 
+  if (!data && !error) return <PageSkeleton kind="form" />;
   return (
     <>
       <h1 className="display">Настройки</h1>

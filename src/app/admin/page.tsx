@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PageSkeleton } from "@/components/skeleton";
 import { useState } from "react";
 import { useLoad } from "@/lib/api";
 import { fmt } from "@/lib/data";
@@ -38,10 +39,11 @@ export default function Dashboard() {
   const { data: d, error } = useLoad<Dash>(`/api/admin/dashboard?period=${period}`);
   const owner = me.role === "owner";
 
+  if (!d && !error) return <PageSkeleton kind="cards" />;
   return (
     <>
       <div className="row-gap" style={{ justifyContent: "space-between" }}>
-        <h1 className="display">{me.role === "seller" ? "Мои продажи" : "Сегодня в магазине"}</h1>
+        <h1 className="display">{me.role === "cashier" ? "Мои продажи" : "Сегодня в магазине"}</h1>
         <div className="seg" role="group" aria-label="Период">
           {[["today", "Сегодня"], ["week", "Неделя"], ["month", "Месяц"]].map(([k, l]) => (
             <button key={k} aria-pressed={period === k} onClick={() => setPeriod(k)}>{l}</button>
@@ -66,7 +68,7 @@ export default function Dashboard() {
             <h2 className="display h3" style={{ marginBottom: 12 }}>Выручка{owner && " и прибыль"} по дням</h2>
             <Chart series={d.series} />
           </div>
-          {me.role !== "seller" && (
+          {me.role !== "cashier" && (
             <div className="split">
               <div className="glass-light card-pad">
                 <h2 className="display h3" style={{ marginBottom: 8 }}>Требуют внимания</h2>

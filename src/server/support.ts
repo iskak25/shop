@@ -1,12 +1,14 @@
-import type { Prisma } from "@prisma/client";
-import { db, type Tx } from "./db";
+import { col, docRef, ts, type Tx } from "./fs";
 
-/** Журнал: кто, что, когда, старое и новое значение. */
-export function audit(tx: Tx | typeof db, userId: number | null, action: string, entity: string, entityId: number | null, before?: unknown, after?: unknown) {
-  return tx.auditLog.create({
-    data: { userId, action, entity, entityId, before: (before ?? undefined) as Prisma.InputJsonValue | undefined, after: (after ?? undefined) as Prisma.InputJsonValue | undefined },
-  });
+/** Журнал: кто, что, когда, старое и новое значение. Внутри транзакции пишется вместе с изменением. */
+export function auditTx(t: Tx, userId: string | null, action: string, entity: string, entityId: number | string | null, before?: unknown, after?: unknown) {
+  t.set(col("auditLog").doc(), { userId, action, entity, entityId, before: clean(before), after: clean(after), createdAt: ts() });
 }
+export function audit(userId: string | null, action: string, entity: string, entityId: number | string | null, before?: unknown, after?: unknown) {
+  return col("auditLog").add({ userId, action, entity, entityId, before: clean(before), after: clean(after), createdAt: ts() });
+}
+/** Firestore не принимает undefined и экзотические объекты: приводим к простому JSON. */
+const clean = (v: unknown) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
 
 /** Уведомление владельцу/продавцам в Telegram; без токена пишет в консоль. */
 export function notify(text: string) {
@@ -26,11 +28,12 @@ const defaults: Record<string, string> = {
   installment_terms: "Рассрочка через MBank / М-Бизнес. Менеджер свяжется с вами для оформления.",
   seller_discount_limit_pct: "10",
 };
+/** Настройки магазина: один документ settings/shop (читать может любой, писать только владелец через API). */
+export async function allSettings(): Promise<Record<string, string>> {
+  const s = await docRef("settings", "shop").get();
+  return { ...defaults, ...((s.data() as Record<string, string> | undefined) ?? {}) };
+}
 export async function getSetting(key: string) {
-  const s = await db.setting.findUnique({ where: { key } });
-  return s?.value ?? defaults[key] ?? "";
+  return (await allSettings())[key] ?? "";
 }
-export async function allSettings() {
-  const rows = await db.setting.findMany();
-  return { ...defaults, ...Object.fromEntries(rows.map((r) => [r.key, r.value])) };
-}
+export const saveSettings = (values: Record<string, string>) => docRef("settings", "shop").set(values, { merge: true });

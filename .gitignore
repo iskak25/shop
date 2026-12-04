@@ -1,9 +1,18 @@
 node_modules
 .next
-.env
-prisma/dev.db*
-tsconfig.tsbuildinfo
-uploads
 .next-prod
+.env
+.env.*
+!.env.example
 *.log
 prod.err
+tsconfig.tsbuildinfo
+uploads
+# ключи Firebase и сервисные аккаунты не коммитим никогда
+*-service-account*.json
+serviceAccount*.json
+firebase-adminsdk*.json
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log

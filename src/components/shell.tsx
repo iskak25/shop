@@ -1,5 +1,6 @@
 "use client";
 
+import { TopProgress } from "@/components/skeleton";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -220,6 +221,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (path.startsWith("/admin"))
     return (
       <>
+        <TopProgress />
         <BackgroundScene variant="catalog" />
         <main id="main">{children}</main>
         <ToastNotification />
@@ -227,6 +229,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   return (
     <>
+      <TopProgress />
       <BackgroundScene variant={sceneFor(path)} />
       <FloatingNavbar />
       <main id="main">{children}</main>
