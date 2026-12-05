@@ -6,7 +6,7 @@ import { setActive, setRole } from "@/server/staff";
 
 const schema = z.object({
   name: z.string().min(2).optional(),
-  role: z.enum(["owner", "manager", "storekeeper", "cashier"]).optional(),
+  role: z.enum(["owner", "manager", "storekeeper", "cashier", "customer"]).optional(),
   isActive: z.boolean().optional(),
 });
 

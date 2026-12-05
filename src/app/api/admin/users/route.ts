@@ -5,22 +5,21 @@ import { handle } from "@/server/http";
 import { requireUser, STAFF } from "@/server/auth";
 import { createStaff } from "@/server/staff";
 
-/** Сотрудники: пользователи с ролью сотрудника (покупатели в этот список не попадают). */
+/** Все зарегистрированные: сначала сотрудники, затем покупатели. Роль можно выдать прямо из списка. */
 export const GET = handle(async () => {
   await requireUser("owner");
   const snap = await col("users").get();
-  const staff = snap.docs.filter((d) => STAFF.includes(d.data().role));
+  const all = snap.docs.filter((d) => d.data().email || d.data().phone);
   const disabled = new Map<string, boolean>();
-  if (staff.length) {
-    const res = await adminAuth().getUsers(staff.map((d) => ({ uid: d.id })));
+  for (let i = 0; i < all.length; i += 100) {
+    const res = await adminAuth().getUsers(all.slice(i, i + 100).map((d) => ({ uid: d.id })));
     res.users.forEach((u) => disabled.set(u.uid, u.disabled));
   }
-  return {
-    users: staff.map((d) => {
-      const u = d.data();
-      return { id: d.id, name: u.name || u.email, email: u.email, phone: u.phone ?? null, role: u.role, isActive: !disabled.get(d.id) };
-    }),
-  };
+  const rows = all.map((d) => {
+    const u = d.data();
+    return { id: d.id, name: u.name || u.email || u.phone, email: u.email ?? u.phone ?? "", phone: u.phone ?? null, role: STAFF.includes(u.role) ? u.role : "customer", isActive: !disabled.get(d.id) };
+  });
+  return { users: rows.sort((a, b) => Number(a.role === "customer") - Number(b.role === "customer")) };
 });
 
 const schema = z.object({
