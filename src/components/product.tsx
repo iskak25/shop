@@ -127,7 +127,7 @@ export function ProductHotspot({ slug, x, y }: { slug: string; x: number; y: num
 
 export function FeaturedProduct({ slug }: { slug?: string }) {
   const { products, get } = useCatalog();
-  const p = (slug && get(slug)) || products.find((x) => x.stock !== "out");
+  const p = (slug && get(slug)) || products.find((x) => x.stock !== "out") || products[0];
   if (!p) return null;
   return <FeaturedCard p={p} key={p.slug} />;
 }

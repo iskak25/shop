@@ -203,8 +203,8 @@ export const stockLabel = (s: Product["stock"]) =>
 export const heroCollection = {
   title: "Тёплая кухня",
   items: [
-    { slug: "kazan-chugun-5l", x: 26, y: 70, w: 34 },
-    { slug: "chaynik-emal-2l", x: 74, y: 58, w: 30 },
-    { slug: "skovoroda-gril-28", x: 52, y: 40, w: 32 },
+    { slug: "wok-kazan-zwillon-316-wok-30", x: 26, y: 70, w: 34 },
+    { slug: "kastryulya-kissing-316-kst-24", x: 74, y: 58, w: 30 },
+    { slug: "skovoroda-zwillon-316-skv-26", x: 52, y: 40, w: 32 },
   ],
 };

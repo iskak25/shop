@@ -45,19 +45,6 @@ export async function signInWithGoogle(): Promise<string> {
   return cred.user.getIdToken(true);
 }
 
-/** Вход по SMS: отправляет код и возвращает функцию подтверждения кода (она отдаёт ID-токен). */
-export async function startPhoneSignIn(phone: string, containerId: string): Promise<(code: string) => Promise<string>> {
-  const { auth, mod } = await firebase();
-  const verifier = new mod.RecaptchaVerifier(auth, containerId, { size: "invisible" });
-  try {
-    const confirmation = await mod.signInWithPhoneNumber(auth, phone, verifier);
-    return async (code) => (await confirmation.confirm(code)).user.getIdToken(true);
-  } catch (e) {
-    verifier.clear();
-    throw e;
-  }
-}
-
 export async function signOutClient() {
   if (!ready) return;
   const { auth, mod } = await ready;

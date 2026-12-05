@@ -26,7 +26,7 @@ export default function LoginPage() {
       <h1 className="display h2">Вход в админ-панель</h1>
       <p className="muted small">Для сотрудников: войдите через Google-аккаунт, который владелец указал при выдаче доступа.</p>
       {error && <p className="alert" role="alert">{error}</p>}
-      <SignIn phone={false} onDone={done} />
+      <SignIn onDone={done} />
     </div>
   );
 }

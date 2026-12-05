@@ -6,13 +6,15 @@ import { getPublicProducts } from "@/server/catalog";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const products = await getPublicProducts();
+  const all = await getPublicProducts();
+  const available = all.filter((p) => p.stock !== "out");
+  const products = available.length ? available : all; // пока остатки не заполнены, показываем весь каталог
   return (
     <div className="page">
       <div className="spatial">
         <div className="spatial__grid">
           <Reveal className="spatial__left" delay={0.1}>
-            <FeaturedProduct slug="kastryulya-seramika-3l" />
+            <FeaturedProduct slug="nabor-uakeen-5v1" />
           </Reveal>
           <Reveal className="spatial__center">
             <CollectionHero title={heroCollection.title} items={heroCollection.items} />
@@ -28,7 +30,7 @@ export default async function Home() {
         <h2 className="display h2">Хиты продаж</h2>
       </div>
       <div className="carousel">
-        {products.filter((p) => p.stock !== "out").slice(0, 6).map((p) => (
+        {products.slice(0, 6).map((p) => (
           <ProductCard key={p.slug} product={p} />
         ))}
       </div>
