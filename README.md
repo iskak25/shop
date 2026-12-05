@@ -42,7 +42,7 @@ npm run test:rules  # только правила
 3. Project settings → Your apps → Web app: скопировать конфиг в `NEXT_PUBLIC_FIREBASE_*`.
 4. Project settings → Service accounts → Generate new private key. Закодировать JSON в base64 и положить в `FIREBASE_SERVICE_ACCOUNT` (только в переменные Vercel). Файл ключа не коммитить.
 5. Задеплоить правила и индексы: `npx firebase deploy --only firestore:rules,firestore:indexes,storage --project dada-dom-prod` (или GitHub Actions: секрет `FIREBASE_SERVICE_ACCOUNT_PROD`).
-6. Первый владелец: `FIREBASE_SERVICE_ACCOUNT=… npm run set-owner iskak2512@gmail.com`, затем войти через Google на `/admin/login`.
+6. Первый владелец: `FIREBASE_SERVICE_ACCOUNT=… npm run set-owner iskak2512@gmail.com`, затем войти через Google на сайте и нажать «Перейти в кабинет» в профиле.
 7. По желанию: **App Check** (reCAPTCHA Enterprise) и ограничение API-ключа по HTTP-referrer в Google Cloud Console.
 
 ## Деплой на Vercel

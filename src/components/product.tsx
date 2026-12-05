@@ -229,6 +229,8 @@ export function CollectionHero({ title, items }: { title: string; items: { slug:
 
 export function UserProfilePanel({ expanded }: { expanded?: boolean }) {
   const { account, logout } = useAccount();
+  // сотрудникам: продавец попадает на кассу, остальные в админ-панель
+  const cabinet = account?.role === "cashier" ? "/admin/pos" : account?.role && account.role !== "customer" ? "/admin" : null;
   return (
     <section className="panel glass-dark" aria-label="Профиль">
       <div className="panel__title">Мой профиль</div>
@@ -249,6 +251,7 @@ export function UserProfilePanel({ expanded }: { expanded?: boolean }) {
         <li><Link href="/order-status">Статус заказа</Link></li>
         <li><Link href="/catalog">Персональные рекомендации</Link></li>
         {expanded && <li><Link href="/wishlist">Избранное</Link></li>}
+        {cabinet && <li><Link href={cabinet}>Перейти в кабинет</Link></li>}
         {account && <li><button type="button" className="menu-list__btn" onClick={logout}>Выйти</button></li>}
       </ul>
     </section>

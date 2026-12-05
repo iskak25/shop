@@ -31,14 +31,11 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   // последний известный пользователь из sessionStorage: меню рисуется сразу, роль перепроверяется в фоне
   useEffect(() => { try { const c = sessionStorage.getItem("dd_me"); if (c) setMe((m) => m ?? JSON.parse(c)); } catch { /* нет доступа к хранилищу */ } }, []);
-  const isLogin = path === "/admin/login";
 
   useEffect(() => {
-    if (isLogin) return;
-    api<{ user: Me }>("/api/auth/me").then((r) => { setMe(r.user); try { sessionStorage.setItem("dd_me", JSON.stringify(r.user)); } catch { /* ignore */ } }).catch(() => { try { sessionStorage.removeItem("dd_me"); } catch { /* ignore */ } setMe(null); router.replace("/admin/login"); });
-  }, [isLogin, router]);
+    api<{ user: Me }>("/api/auth/me").then((r) => { setMe(r.user); try { sessionStorage.setItem("dd_me", JSON.stringify(r.user)); } catch { /* ignore */ } }).catch(() => { try { sessionStorage.removeItem("dd_me"); } catch { /* ignore */ } setMe(null); router.replace("/profile"); });
+  }, [router]);
 
-  if (isLogin) return <>{children}</>;
   if (!me) return (
     <div className="admin">
       <nav className="admin__nav glass-dark" aria-label="Загрузка меню">
@@ -48,7 +45,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     </div>
   );
 
-  const logout = async () => { await api("/api/auth/logout", { method: "POST", body: {} }); await signOutClient(); try { sessionStorage.removeItem("dd_me"); } catch { /* ignore */ } setMe(null); router.replace("/admin/login"); };
+  const logout = async () => { await api("/api/auth/logout", { method: "POST", body: {} }); await signOutClient(); try { sessionStorage.removeItem("dd_me"); } catch { /* ignore */ } setMe(null); router.replace("/"); };
   const cur = (h: string) => (h === "/admin" ? path === "/admin" : path.startsWith(h)) ? "page" : undefined;
 
   return (
